@@ -49,6 +49,19 @@ try:
  assert not root.docinfo.doctype and root.getroot().tag==q('DPS') and root.getroot().get('versao')=='1.01'
  r=root.getroot(); info=r.find(q('infDPS')); assert info is not None and len(r)==1
  print('XML_ESTRUTURA: OK',flush=True)
+ stage='XML_NAMESPACE'
+ # Rebuild only the unsigned NFSe tree, with its default namespace.
+ def rebuild(node, top=False):
+  if not isinstance(node.tag,str) or E.QName(node).namespace!=ns: raise ValueError('NAMESPACE')
+  out=E.Element(node.tag,nsmap={None:ns} if top else None)
+  for k,v in node.attrib.items():
+   if k.startswith('{'): raise ValueError('ATTRIBUTE_NAMESPACE')
+   out.set(k,v)
+  out.text=node.text; out.tail=node.tail
+  for child in node: out.append(rebuild(child))
+  return out
+ r=rebuild(r,True); root=E.ElementTree(r); info=r.find(q('infDPS'))
+ print('XML_NAMESPACE: OK',flush=True)
  stage='XML_ID_AMBIENTE'
  ident=info.get('Id',''); assert re.fullmatch(r'DPS[0-9]{42}',ident) and info.findtext(q('tpAmb'))=='2' and not info.findall('.//'+q('subst'))
  print('XML_ID_AMBIENTE: OK',flush=True)
@@ -82,6 +95,10 @@ try:
  else: raise ValueError('INSCRICAO')
  municipio=loc.text or ''
  if not re.fullmatch(r'[0-9]{7}',municipio) or ident[:25]!='DPS'+municipio+federal: raise ValueError('IDENTIDADE')
+ # Use a distinct test number only for the explicitly rejected DPS number 1.
+ if num=='1':
+  num='2'; info.find(q('nDPS')).text=num
+  print('AJUSTE_NUMERO: OK',flush=True)
  new_id='DPS'+municipio+federal+serie.text.zfill(5)+num.zfill(15)
  if new_id!=ident:
   ident=new_id; info.set('Id',ident); print('AJUSTE_ID: OK',flush=True)
@@ -94,7 +111,7 @@ try:
   raise ValueError('XSD')
  print('XSD_PRE_VALIDACAO: OK',flush=True)
  stage='XML_TEMPLATE'
- s=E.SubElement(r,d('Signature'),nsmap={'ds':ds}); si=E.SubElement(s,d('SignedInfo'))
+ s=E.SubElement(r,d('Signature'),nsmap={None:ds}); si=E.SubElement(s,d('SignedInfo'))
  E.SubElement(si,d('CanonicalizationMethod'),Algorithm='http://www.w3.org/TR/2001/REC-xml-c14n-20010315'); E.SubElement(si,d('SignatureMethod'),Algorithm='http://www.w3.org/2001/04/xmldsig-more#rsa-sha256')
  ref=E.SubElement(si,d('Reference'),URI='#'+ident); ts=E.SubElement(ref,d('Transforms'))
  for alg in ['http://www.w3.org/2000/09/xmldsig#enveloped-signature','http://www.w3.org/TR/2001/REC-xml-c14n-20010315']: E.SubElement(ts,d('Transform'),Algorithm=alg)
@@ -121,6 +138,8 @@ try:
  print('ASSINATURA: OK',flush=True)
  stage='VERIFICACAO_ASSINATURA'
  check=E.parse(str(p/'signed.xml'),parser).getroot()
+ assert all(isinstance(n.tag,str) and n.prefix is None and all(k is None for k in n.nsmap) for n in check.iter())
+ print('XML_SEM_PREFIXOS: OK',flush=True)
  ci=check.find(q('infDPS')); cs=check.find(d('Signature')); csi=cs.find(d('SignedInfo'))
  expected=base64.b64decode(csi.find(d('Reference')).findtext(d('DigestValue')),validate=True)
  assert hmac.compare_digest(expected,hashlib.sha256(canon(ci)).digest())

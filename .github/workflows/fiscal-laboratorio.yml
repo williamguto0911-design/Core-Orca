@@ -1,0 +1,36 @@
+name: Core Orca V059.9 - Laboratorio Fiscal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  laboratorio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Instalar ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xmlsec1 openssl python3-venv
+          python3 -m venv .lab-venv
+          .lab-venv/bin/pip install lxml cryptography
+          .lab-venv/bin/pip install xmlsec || true
+          .lab-venv/bin/pip install signxml || true
+      - name: Executar laboratorio sem secrets
+        run: |
+          mkdir -p lab-results
+          set -o pipefail
+          .lab-venv/bin/python fiscal-worker/laboratorio/diagnostico.py 2>&1 | tee lab-results/execucao.log
+      - name: Publicar relatorio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laboratorio-${{ matrix.os }}
+          path: lab-results/

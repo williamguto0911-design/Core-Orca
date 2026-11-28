@@ -154,25 +154,53 @@ try:
  verifier.key=xmlsec.Key.from_memory(cert.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo),xmlsec.KeyFormat.PEM,None)
  verifier.verify(cs)
  print('VERIFICACAO_ASSINATURA: OK',flush=True)
- stage='DIGEST_INDEPENDENTE'
- assert hmac.compare_digest(hashlib.sha256(E.tostring(ci,method='c14n',exclusive=False,with_comments=False)).digest(),decode(cr.find(d('DigestValue'))))
- print('DIGEST_INDEPENDENTE: OK',flush=True)
- stage='SIGNATURE_INDEPENDENTE'
- cert.public_key().verify(decode(cs.find(d('SignatureValue'))),E.tostring(csi,method='c14n',exclusive=False,with_comments=False),padding.PKCS1v15(),hashes.SHA256())
- print('SIGNATURE_INDEPENDENTE: OK',flush=True)
- stage='VERIFICACAO_CRUZADA'
- pub=p/'public.pem'; pub.write_bytes(cert.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
- result=subprocess.run(['xmlsec1','--verify','--pubkey-pem',str(pub),'--id-attr:Id',ns+':infDPS','--enabled-reference-uris','same-doc',str(p/'signed.xml')],capture_output=True,timeout=20)
- if result.returncode: raise RuntimeError('CLI_VERIFY')
- print('VERIFICACAO_CRUZADA: OK',flush=True)
- stage='XSD_VALIDACAO'
- signed=E.parse(str(p/'signed.xml'),parser)
- if not xsd.validate(signed):
-  for e in list(xsd.error_log)[:10]:
-   print('XSD_ERRO: '+str(e.type)+' LINHA: '+str(e.line),flush=True)
-   diagnostico_xsd(e,signed)
-  raise ValueError('XSD')
- print('XSD: OK',flush=True)
+ # Run all post-signature checks, but fail closed if any mandatory check fails.
+ failures=[]
+ def test(name, fn):
+  try:
+   fn(); print(name+': OK',flush=True)
+  except Exception as exc:
+   failures.append(name); print('PYTHON_TIPO: '+type(exc).__name__,flush=True); print(name+': FALHA',flush=True)
+ def canonical(node):
+  # Reparse the serialized subtree to materialize inherited namespace context.
+  # The signed profile has only default namespaces and no inherited xml:* attributes.
+  assert not any(k.startswith('{http://www.w3.org/XML/1998/namespace}') for a in node.iterancestors() for k in a.attrib)
+  return E.tostring(E.fromstring(E.tostring(node,with_tail=False),parser),method='c14n',exclusive=False,with_comments=False)
+ def digest_test():
+  expected=decode(cr.find(d('DigestValue')))
+  for label,node in [('ORIGINAL',info),('REABERTO',ci)]:
+   for mode,fn in [('CONTEXTO',lambda n:E.tostring(n,method='c14n',exclusive=False,with_comments=False)),('ISOLADO',canonical)]:
+    try: ok=hmac.compare_digest(hashlib.sha256(fn(node)).digest(),expected)
+    except Exception: ok=False
+    print('C14N_'+label+'_'+mode+': '+('OK' if ok else 'FALHA'),flush=True)
+  assert hmac.compare_digest(hashlib.sha256(canonical(ci)).digest(),expected)
+ def signature_test():
+  cert.public_key().verify(decode(cs.find(d('SignatureValue'))),canonical(csi),padding.PKCS1v15(),hashes.SHA256())
+ def cross_test():
+  pub=p/'public.pem'; pub.write_bytes(cert.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo))
+  result=subprocess.run(['xmlsec1','--verify','--pubkey-pem',str(pub),'--id-attr:Id',ns+':infDPS','--enabled-reference-uris','same-doc','--store-references',str(p/'signed.xml')],capture_output=True,timeout=20)
+  # Never log CLI output: it contains the real canonicalized DPS.
+  assert result.returncode==0
+  data=result.stdout
+  start=b'== PreDigest data - start buffer:\n'; end=b'\n== PreDigest data - end buffer'
+  assert data.count(start)==1
+  raw=data.split(start,1)[1].split(end,1)
+  assert len(raw)==2 and hmac.compare_digest(hashlib.sha256(raw[0]).digest(),decode(cr.find(d('DigestValue'))))
+  print('DIGEST_CLI: OK',flush=True)
+ def schema_test():
+  signed=E.parse(str(p/'signed.xml'),parser)
+  if not xsd.validate(signed):
+   for e in list(xsd.error_log)[:10]:
+    print('XSD_ERRO: '+str(e.type)+' LINHA: '+str(e.line),flush=True)
+    diagnostico_xsd(e,signed)
+   raise ValueError('XSD')
+ test('DIGEST_INDEPENDENTE',digest_test)
+ test('SIGNATURE_INDEPENDENTE',signature_test)
+ test('VERIFICACAO_CRUZADA',cross_test)
+ test('XSD',schema_test)
+ stage='VALIDACAO_FINAL'
+ if failures: raise ValueError('POST_SIGN_VALIDATION')
+ print('VALIDACAO_FINAL: OK',flush=True)
  (p/'id.txt').write_text(ident)
 except Exception as exc:
  print('PYTHON_TIPO: '+type(exc).__name__,flush=True)

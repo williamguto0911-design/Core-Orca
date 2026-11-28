@@ -95,9 +95,9 @@ try:
  else: raise ValueError('INSCRICAO')
  municipio=loc.text or ''
  if not re.fullmatch(r'[0-9]{7}',municipio) or ident[:25]!='DPS'+municipio+federal: raise ValueError('IDENTIDADE')
- # Use a distinct test number only for the explicitly rejected DPS number 1.
- if num=='1':
-  num='2'; info.find(q('nDPS')).text=num
+ # Use test number 3 after the two rejected tests.
+ if num in ('1','2'):
+  num='3'; info.find(q('nDPS')).text=num
   print('AJUSTE_NUMERO: OK',flush=True)
  new_id='DPS'+municipio+federal+serie.text.zfill(5)+num.zfill(15)
  if new_id!=ident:
@@ -118,34 +118,24 @@ try:
  E.SubElement(ref,d('DigestMethod'),Algorithm='http://www.w3.org/2001/04/xmlenc#sha256'); E.SubElement(ref,d('DigestValue')); E.SubElement(s,d('SignatureValue')); E.SubElement(E.SubElement(E.SubElement(s,d('KeyInfo')),d('X509Data')),d('X509Certificate'))
  root.write(str(p/'template.xml'),encoding='UTF-8',xml_declaration=True)
  print('XML_TEMPLATE: OK',flush=True)
- def canon(node):
-  return E.tostring(node,method='c14n',exclusive=False,with_comments=False)
- def openssl(args, payload=None):
-  result=subprocess.run(['openssl',*args],input=payload,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+ def xmlsec_run(args):
+  result=subprocess.run(['xmlsec1',*args],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
   if result.returncode:
-   print('OPENSSL_EXIT: '+str(result.returncode),flush=True)
-   raise RuntimeError('OPENSSL')
-  return result.stdout
+   print('XMLSEC_EXIT: '+str(result.returncode),flush=True)
+   raise RuntimeError('XMLSEC')
  stage='ASSINATURA'
- print('MOTOR_ASSINATURA: OPENSSL',flush=True)
- # infDPS does not contain Signature: enveloped transform is a no-op.
- ref.find(d('DigestValue')).text=base64.b64encode(hashlib.sha256(canon(info)).digest()).decode('ascii')
- cert=openssl(['x509','-in',str(p/'cert.pem'),'-outform','DER'])
- s.find('.//'+d('X509Certificate')).text=base64.b64encode(cert).decode('ascii')
- signature=openssl(['dgst','-sha256','-sign',str(p/'key.pem'),'-sigopt','rsa_padding_mode:pkcs1'],canon(si))
- s.find(d('SignatureValue')).text=base64.b64encode(signature).decode('ascii')
- root.write(str(p/'signed.xml'),encoding='UTF-8',xml_declaration=True)
+ print('MOTOR_ASSINATURA: XMLSEC',flush=True)
+ # Register the Id on the actual NFSe infDPS element (namespace URI plus local name).
+ idarg=ns+':infDPS'
+ xmlsec_run(['--sign','--id-attr:Id',idarg,'--enabled-reference-uris','same-doc','--privkey-pem',str(p/'key.pem')+','+str(p/'cert.pem'),'--output',str(p/'signed.xml'),str(p/'template.xml')])
  print('ASSINATURA: OK',flush=True)
  stage='VERIFICACAO_ASSINATURA'
  check=E.parse(str(p/'signed.xml'),parser).getroot()
  assert all(isinstance(n.tag,str) and n.prefix is None and all(k is None for k in n.nsmap) for n in check.iter())
  print('XML_SEM_PREFIXOS: OK',flush=True)
- ci=check.find(q('infDPS')); cs=check.find(d('Signature')); csi=cs.find(d('SignedInfo'))
- expected=base64.b64decode(csi.find(d('Reference')).findtext(d('DigestValue')),validate=True)
- assert hmac.compare_digest(expected,hashlib.sha256(canon(ci)).digest())
- (p/'signature.bin').write_bytes(base64.b64decode(cs.findtext(d('SignatureValue')),validate=True))
- (p/'public.pem').write_bytes(openssl(['x509','-in',str(p/'cert.pem'),'-pubkey','-noout']))
- openssl(['dgst','-sha256','-verify',str(p/'public.pem'),'-signature',str(p/'signature.bin'),'-sigopt','rsa_padding_mode:pkcs1'],canon(csi))
+ assert check.find(q('infDPS')).get('Id')==ident
+ assert check.find(d('Signature')).find(d('SignedInfo')).find(d('Reference')).get('URI')=='#'+ident
+ xmlsec_run(['--verify','--id-attr:Id',idarg,'--enabled-reference-uris','same-doc','--pubkey-cert-pem',str(p/'cert.pem'),'--insecure',str(p/'signed.xml')])
  print('VERIFICACAO_ASSINATURA: OK',flush=True)
  stage='XSD_VALIDACAO'
  signed=E.parse(str(p/'signed.xml'),parser)

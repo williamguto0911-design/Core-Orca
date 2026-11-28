@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   homolog:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     environment: fiscal-diagnostico
     timeout-minutes: 10
     steps:
@@ -21,7 +21,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Dependencias
-        run: sudo apt-get update && sudo apt-get install -y python3-lxml openssl xmlsec1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv openssl xmlsec1
+          python3 -m venv .fiscal-venv
+          .fiscal-venv/bin/python -m pip install --only-binary=:all: lxml==6.2.0 xmlsec==1.3.18 cryptography==50.0.2 cffi==2.1.1 pycparser==3.11 typing-extensions==4.16.0
+          .fiscal-venv/bin/python -c "import lxml.etree, xmlsec, cryptography; print(xmlsec.__version__)"
+          sha256sum fiscal-worker/assinar.py fiscal-worker/homolog.mjs
       - name: Validar e assinar DPS de teste
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

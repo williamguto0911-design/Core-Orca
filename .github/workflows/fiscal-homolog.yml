@@ -1,3 +1,4 @@
+
 name: Fiscal - Homologacao
 on:
   workflow_dispatch:
@@ -6,21 +7,27 @@ on:
         description: 'Transmitir DPS exclusivamente em producao restrita?'
         type: boolean
         default: false
+
 permissions:
   contents: read
+
 concurrency:
   group: fiscal-homolog
   cancel-in-progress: false
+
 jobs:
   homolog:
     runs-on: ubuntu-latest
+    environment: fiscal-diagnostico
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+
       - name: Dependencias
         run: sudo apt-get update && sudo apt-get install -y python3-lxml openssl
+
       - name: Validar e assinar DPS de teste
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

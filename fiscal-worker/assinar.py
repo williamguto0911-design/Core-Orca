@@ -132,12 +132,14 @@ try:
   print('XMLSEC_DISPONIVEL: SIM',flush=True)
   print('XMLSEC_EXIT: '+str(result.returncode),flush=True)
   if result.returncode:
-   raw=result.stderr.decode('utf-8',errors='replace')
+   raw=(result.stderr+b'\n'+result.stdout).decode('utf-8',errors='replace')
+   print('XMLSEC_STDOUT: '+('PRESENTE' if result.stdout else 'VAZIO'),flush=True)
+   print('XMLSEC_STDERR: '+('PRESENTE' if result.stderr else 'VAZIO'),flush=True)
    # Only fixed categories and explicitly allowed library function names.
    rules=(
     ('ID',r'xpointer|xmlgetid|id attribute|failed to find.*id|duplicate id'),
     ('CANONICALIZATION',r'c14n|canonicaliz'),
-    ('OPTION',r'unknown option|unsupported option|not supported.*option|invalid option|parameter.*not supported'),
+    ('OPTION',r'unknown option|unsupported option|not supported.*option|invalid option|parameter.*not supported|parameter.*not recognized|parameter.*not supported|unrecognized option|unknown command|invalid parameter|parameter.*not available'),
     ('CERT',r'x509|certificate|cert-pem'),
     ('KEY',r'private key|privkey|key not found|key is not found|key data|keys?mngr|keyload|pem_read'),
     ('REFERENCE',r'reference|same-doc|uri type|uri is not allowed'),
@@ -155,12 +157,52 @@ try:
    funcs=re.findall(r'func=(xmlSec[A-Za-z0-9_]+)(?=[:;\s]|$)',raw)
    for name in dict.fromkeys(funcs):
     if name in allowed: print('XMLSEC_FUNCAO: '+name,flush=True)
-   for code in list(dict.fromkeys(re.findall(r'(?:^|[;:])error=([0-9]{1,5})(?=[:;\s]|$)',raw,re.M)))[:20]:
+   for code in list(dict.fromkeys(re.findall(r'(?:^|[;:])\s*error=([0-9]{1,5})(?=[:;\s]|$)',raw,re.M)))[:20]:
     print('XMLSEC_ERRO_NUM: '+code,flush=True)
    raise RuntimeError('XMLSEC')
  stage='ASSINATURA'
  print('MOTOR_ASSINATURA: XMLSEC',flush=True)
  # Register the Id on the actual NFSe infDPS element (namespace URI plus local name).
+
+ # Probe the actual binary without exposing any fiscal values.
+ def probe(args):
+  return subprocess.run(['xmlsec1',*args],capture_output=True,timeout=10)
+ version=probe(['--version'])
+ match=re.search(rb'xmlsec1\s+(\d+\.\d+\.\d+)',version.stdout+version.stderr)
+ print('XMLSEC_VERSAO: '+(match.group(1).decode() if match else 'DESCONHECIDA'),flush=True)
+ help_sign=probe(['--help-sign']); help_verify=probe(['--help-verify'])
+ for label,help_result in [('SIGN',help_sign),('VERIFY',help_verify)]:
+  help_text=help_result.stdout+help_result.stderr
+  for option,name in [(b'--enabled-reference-uris','REFERENCE_URIS'),(b'--id-attr','ID_ATTR'),(b'--privkey-pem' if label=='SIGN' else b'--pubkey-cert-pem','KEY_PEM')]:
+   print('XMLSEC_OPCAO_'+label+'_'+name+': '+('SIM' if option in help_text else 'NAO_CONFIRMADA'),flush=True)
+ # Check uniqueness and exact reference before calling the signer.
+ assert len(r.xpath('//*[@Id=$id]',id=ident))==1 and info.get('Id')==ident and ref.get('URI')=='#'+ident
+ print('XMLSEC_ID_LOCAL: OK',flush=True)
+ # RSA compatibility check: no key material is printed.
+ rsa=subprocess.run(['openssl','rsa','-in',str(p/'key.pem'),'-check','-noout'],capture_output=True,timeout=10)
+ print('XMLSEC_CHAVE_RSA: '+('OK' if rsa.returncode==0 else 'FALHA'),flush=True)
+ if rsa.returncode: raise RuntimeError('RSA')
+ # Synthetic XML, ephemeral RSA key, same signature algorithms and ID registration.
+ stage='XMLSEC_AUTOTESTE'
+ fake_key=p/'probe-key.pem'; fake_xml=p/'probe.xml'; fake_signed=p/'probe-signed.xml'
+ try:
+  gen=subprocess.run(['openssl','genpkey','-algorithm','RSA','-pkeyopt','rsa_keygen_bits:2048','-out',str(fake_key)],capture_output=True,timeout=15)
+  if gen.returncode: raise RuntimeError('PROBE_KEY')
+  test=E.Element(q('DPS'),nsmap={None:ns}); E.SubElement(test,q('infDPS'),Id='TESTE').text='teste'
+  import copy
+  sig=copy.deepcopy(s); test.append(sig)
+  sig.find(d('SignedInfo')).find(d('Reference')).set('URI','#TESTE')
+  sig.remove(sig.find(d('KeyInfo')))
+  E.ElementTree(test).write(str(fake_xml),encoding='UTF-8',xml_declaration=True)
+  print('XMLSEC_OPERACAO: ASSINAR_TESTE',flush=True)
+  xmlsec_run(['--sign','--id-attr:Id',ns+':infDPS','--enabled-reference-uris','same-doc','--privkey-pem',str(fake_key),'--output',str(fake_signed),str(fake_xml)])
+  print('XMLSEC_OPERACAO: VERIFICAR_TESTE',flush=True)
+  xmlsec_run(['--verify','--id-attr:Id',ns+':infDPS','--enabled-reference-uris','same-doc','--privkey-pem',str(fake_key),str(fake_signed)])
+  print('XMLSEC_AUTOTESTE: OK',flush=True)
+ finally:
+  for f in (fake_key,fake_xml,fake_signed): f.unlink(missing_ok=True)
+ stage='ASSINATURA'
+ print('XMLSEC_OPERACAO: ASSINAR_DPS',flush=True)
  idarg=ns+':infDPS'
  xmlsec_run(['--sign','--id-attr:Id',idarg,'--enabled-reference-uris','same-doc','--privkey-pem',str(p/'key.pem')+','+str(p/'cert.pem'),'--output',str(p/'signed.xml'),str(p/'template.xml')])
  print('ASSINATURA: OK',flush=True)
@@ -170,6 +212,7 @@ try:
  print('XML_SEM_PREFIXOS: OK',flush=True)
  assert check.find(q('infDPS')).get('Id')==ident
  assert check.find(d('Signature')).find(d('SignedInfo')).find(d('Reference')).get('URI')=='#'+ident
+ print('XMLSEC_OPERACAO: VERIFICAR_DPS',flush=True)
  xmlsec_run(['--verify','--id-attr:Id',idarg,'--enabled-reference-uris','same-doc','--pubkey-cert-pem',str(p/'cert.pem'),'--insecure',str(p/'signed.xml')])
  print('VERIFICACAO_ASSINATURA: OK',flush=True)
  stage='XSD_VALIDACAO'

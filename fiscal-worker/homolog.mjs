@@ -10,7 +10,7 @@ const {SUPABASE_URL:url,CORE_ORCA_HOMOLOG_TOKEN:token}=process.env;
 let stage='CONFIG', dir, pfx;
 async function rpc(action, extra={}){const r=await fetch(new URL('/functions/v1/core-orca-fiscal-homolog',url),{method:'POST',headers:{'x-fiscal-token':token,'content-type':'application/json'},body:JSON.stringify({action,...extra}),redirect:'error',signal:AbortSignal.timeout(20000)});console.log('WORKER_'+action.toUpperCase()+'_HTTP_'+r.status);if(!r.ok)throw Error('RPC');return r.json()}
 try{
- const enviar=process.env.FISCAL_ENVIAR==='SIM'; if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))console.log('COMMIT: '+process.env.GITHUB_SHA);console.log('V059.11.1 / HOMOLOGACAO / '+(enviar?'TRANSMISSAO AUTORIZADA':'SOMENTE VALIDACAO'));
+ const enviar=process.env.FISCAL_ENVIAR==='SIM'; if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))console.log('COMMIT: '+process.env.GITHUB_SHA);console.log('V059.11.2 / HOMOLOGACAO / '+(enviar?'TRANSMISSAO AUTORIZADA':'SOMENTE VALIDACAO'));
  const urlOK=/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url||'');
  const tokenOK=/^[a-f0-9]{64}$/i.test(token||'');
  console.log('CONFIG_SUPABASE_URL: '+(!url?'AUSENTE':urlOK?'OK':'FORMATO_INVALIDO'));
@@ -23,4 +23,4 @@ try{
  const {transmitir}=await import('./sefin-homolog.mjs');
  await transmitir({xml:readFileSync(join(dir,'signed.xml')),id:readFileSync(join(dir,'id.txt'),'utf8'),credentials});
  }
-}catch{console.error('FALHA_ETAPA: '+stage);process.exitCode=1}finally{pfx?.fill(0);if(dir)rmSync(dir,{recursive:true,force:true})}
+}catch(e){if(stage==='SEFIN_CONSULTA'&&['POST','RETORNO','GZIP'].includes(e?.message))stage='SEFIN_'+e.message;console.error('FALHA_ETAPA: '+stage);process.exitCode=1}finally{pfx?.fill(0);if(dir)rmSync(dir,{recursive:true,force:true})}

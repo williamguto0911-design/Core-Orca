@@ -21,16 +21,21 @@ function ambiente(json){
  if(['1','producao'].includes(n))return 'PRODUCAO';
  return 'INVALIDO';
 }
-function diagnostico(json){
+function diagnostico(json,consultaNegativa=false){
  const v=json?.tipoAmbiente;
  console.log('SEFIN_AMBIENTE_TIPO: '+(v===null?'null':Array.isArray(v)?'array':typeof v));
  // Log only short environment-like labels, never arbitrary JSON or credentials.
  const safe=typeof v==='string'&&v.length<=40&&/^[\p{L} _-]+$/u.test(v)?v:typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=99?String(v):v==='1'||v==='2'?v:v===null?'NULL':v===undefined?'AUSENTE':'OMITIDO';
  console.log('SEFIN_AMBIENTE_VALOR: '+safe);
- const amb=ambiente(json);console.log('SEFIN_AMBIENTE_RETORNO: '+amb);
- console.log('SEFIN_AMBIENTE_VALIDACAO: '+(amb==='RESTRITO'?'OK':amb==='AUSENTE'?'AUSENTE_HOST_E_XML_RESTRITOS':'FALHA'));
+ const amb=consultaNegativa&&v===0?'ZERO_CONSULTA_NEGATIVA':ambiente(json);console.log('SEFIN_AMBIENTE_RETORNO: '+amb);
+ console.log('SEFIN_AMBIENTE_VALIDACAO: '+(['RESTRITO','ZERO_CONSULTA_NEGATIVA'].includes(amb)?'OK':amb==='AUSENTE'?'AUSENTE_HOST_E_XML_RESTRITOS':'FALHA'));
 }
-export function consultaLiberada(head,get){return head.status===404&&get.status===404&&errorCodes(get.json).includes('E2404')&&['RESTRITO','AUSENTE'].includes(ambiente(get.json));}
+function consultaNegativa(head,get){
+ const erros=[get.json?.erro,get.json?.Erro,...(Array.isArray(get.json?.erros)?get.json.erros:[])].filter(e=>e!=null);
+ return head.status===404&&get.status===404&&erros.length>0&&erros.every(e=>(e?.Codigo??e?.codigo)==='E2404');
+}
+export function consultaLiberada(head,get){return consultaNegativa(head,get)&&(get.json?.tipoAmbiente===0||['RESTRITO','AUSENTE'].includes(ambiente(get.json)));}
+export function autorizacaoRecebida(result){return result.status>=200&&result.status<300&&ambiente(result.json)==='RESTRITO'&&/^\d{50}$/.test(result.json?.chaveAcesso??'')&&typeof result.json?.nfseXmlGZipB64==='string';}
 export async function transmitir({xml,id,credentials}){
  if(!/^DPS\d{42}$/.test(id))throw Error('ID');
  if(!/<tpAmb>2<\/tpAmb>/.test(xml.toString('utf8')))throw Error('AMBIENTE');
@@ -46,7 +51,7 @@ export async function transmitir({xml,id,credentials}){
  const path='/dps/'+idConsulta;
  const pre=await call('HEAD',path,credentials);console.log('SEFIN_HEAD_HTTP: '+pre.status);
  const old=await call('GET',path,credentials);console.log('SEFIN_GET_HTTP: '+old.status);codes(old.json);
- diagnostico(old.json);
+ diagnostico(old.json,consultaNegativa(pre,old));
  if(pre.status===200||old.status===200){
   if(old.status===200&&/^\d{50}$/.test(old.json?.chaveAcesso??'')&&ambiente(old.json)==='RESTRITO'){console.log('SEFIN_DPS_JA_PROCESSADA: SIM');return;}
   throw Error('CONSULTA_EXISTENTE');
@@ -57,8 +62,10 @@ export async function transmitir({xml,id,credentials}){
  console.log('SEFIN_ETAPA: POST');
  let result;try{result=await call('POST','/nfse',credentials,JSON.stringify({dpsXmlGZipB64:zipped.toString('base64')}));}catch{console.log('SEFIN_ENVIO: RESULTADO_INDETERMINADO_CONSULTAR_ANTES_DE_REPETIR');throw Error('POST');}
  console.log('SEFIN_POST_HTTP: '+result.status);codes(result.json);diagnostico(result.json);
- if(result.status>=200&&result.status<300&&ambiente(result.json)==='RESTRITO'&&/^\d{50}$/.test(result.json?.chaveAcesso??'')&&typeof result.json?.nfseXmlGZipB64==='string'){
+ if(autorizacaoRecebida(result)){
   const nfse=gunzipSync(Buffer.from(result.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT});if(!nfse.length)throw Error('RETORNO');console.log('SEFIN_AUTORIZACAO: RETORNO_RECEBIDO');return;
  }
- console.log('SEFIN_ENVIO: NAO_CONFIRMADO');throw Error('RETORNO');
+ console.log('SEFIN_POST_CHAVE_PRESENTE: '+(/^\d{50}$/.test(result.json?.chaveAcesso??'')?'SIM':'NAO'));
+ console.log('SEFIN_POST_XML_PRESENTE: '+(typeof result.json?.nfseXmlGZipB64==='string'?'SIM':'NAO'));
+ console.log('SEFIN_ENVIO: NAO_CONFIRMADO_CONSULTAR_ANTES_DE_REPETIR');throw Error('RETORNO');
 }

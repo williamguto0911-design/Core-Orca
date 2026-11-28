@@ -182,25 +182,52 @@ try:
  rsa=subprocess.run(['openssl','rsa','-in',str(p/'key.pem'),'-check','-noout'],capture_output=True,timeout=10)
  print('XMLSEC_CHAVE_RSA: '+('OK' if rsa.returncode==0 else 'FALHA'),flush=True)
  if rsa.returncode: raise RuntimeError('RSA')
- # Synthetic XML, ephemeral RSA key, same signature algorithms and ID registration.
+ # Synthetic-only diagnostics: isolated directory, no fiscal files or credentials.
  stage='XMLSEC_AUTOTESTE'
- fake_key=p/'probe-key.pem'; fake_xml=p/'probe.xml'; fake_signed=p/'probe-signed.xml'
- try:
-  gen=subprocess.run(['openssl','genpkey','-algorithm','RSA','-pkeyopt','rsa_keygen_bits:2048','-out',str(fake_key)],capture_output=True,timeout=15)
+ import tempfile, os
+ with tempfile.TemporaryDirectory(prefix='xmlsec-probe-') as td:
+  t=pathlib.Path(td)
+  def synthetic(args):
+   return subprocess.run(['xmlsec1',*args],cwd=t,env={'PATH':os.environ['PATH'],'LANG':'C','LC_ALL':'C','HOME':td},capture_output=True,timeout=10)
+  def report(label,result):
+   print('XMLSEC_TESTE_'+label+': '+('OK' if result.returncode==0 else 'FALHA'),flush=True)
+   if result.returncode:
+    for channel,raw in [('STDERR',result.stderr),('STDOUT',result.stdout)]:
+     # Only synthetic command output, bounded and stripped of control characters.
+     for line in raw.decode('utf-8','replace').splitlines()[:15]:
+      safe=re.sub(r'[^ -~]','?',line).replace('::',': :')[:600]
+      print('XMLSEC_PROBE_'+channel+': '+safe,flush=True)
+   return result.returncode==0
+  backend=synthetic(['--version'])
+  backend_text=(backend.stdout+backend.stderr).decode('utf-8','replace')
+  match=re.search(r'\((openssl|gnutls|nss|gcrypt|mscrypto|mscng)\)',backend_text,re.I)
+  print('XMLSEC_BACKEND: '+(match.group(1).upper() if match else 'DESCONHECIDO'),flush=True)
+  gen=subprocess.run(['openssl','genpkey','-algorithm','RSA','-pkeyopt','rsa_keygen_bits:2048','-out','probe-key.pem'],cwd=t,capture_output=True,timeout=15)
   if gen.returncode: raise RuntimeError('PROBE_KEY')
-  test=E.Element(q('DPS'),nsmap={None:ns}); E.SubElement(test,q('infDPS'),Id='TESTE').text='teste'
-  import copy
-  sig=copy.deepcopy(s); test.append(sig)
-  sig.find(d('SignedInfo')).find(d('Reference')).set('URI','#TESTE')
-  sig.remove(sig.find(d('KeyInfo')))
-  E.ElementTree(test).write(str(fake_xml),encoding='UTF-8',xml_declaration=True)
-  print('XMLSEC_OPERACAO: ASSINAR_TESTE',flush=True)
-  xmlsec_run(['--sign','--id-attr:Id',ns+':infDPS','--enabled-reference-uris','same-doc','--privkey-pem',str(fake_key),'--output',str(fake_signed),str(fake_xml)])
-  print('XMLSEC_OPERACAO: VERIFICAR_TESTE',flush=True)
-  xmlsec_run(['--verify','--id-attr:Id',ns+':infDPS','--enabled-reference-uris','same-doc','--privkey-pem',str(fake_key),str(fake_signed)])
+  pub=subprocess.run(['openssl','pkey','-in','probe-key.pem','-pubout','-out','probe-public.pem'],cwd=t,capture_output=True,timeout=10)
+  if pub.returncode: raise RuntimeError('PROBE_PUBLIC')
+  def template(namespaced):
+   # Construct independently; never copy any part of the fiscal XML.
+   test=E.Element(q('DPS') if namespaced else 'DPS',nsmap={None:ns} if namespaced else None)
+   E.SubElement(test,q('infDPS') if namespaced else 'infDPS',Id='TESTE').text='teste'
+   sig=E.SubElement(test,d('Signature'),nsmap={None:ds}); si=E.SubElement(sig,d('SignedInfo'))
+   E.SubElement(si,d('CanonicalizationMethod'),Algorithm='http://www.w3.org/TR/2001/REC-xml-c14n-20010315')
+   E.SubElement(si,d('SignatureMethod'),Algorithm='http://www.w3.org/2001/04/xmldsig-more#rsa-sha256')
+   ref=E.SubElement(si,d('Reference'),URI='#TESTE'); ts=E.SubElement(ref,d('Transforms'))
+   for alg in ['http://www.w3.org/2000/09/xmldsig#enveloped-signature','http://www.w3.org/TR/2001/REC-xml-c14n-20010315']: E.SubElement(ts,d('Transform'),Algorithm=alg)
+   E.SubElement(ref,d('DigestMethod'),Algorithm='http://www.w3.org/2001/04/xmlenc#sha256'); E.SubElement(ref,d('DigestValue')); E.SubElement(sig,d('SignatureValue'))
+   E.ElementTree(test).write(str(t/'probe.xml'),encoding='UTF-8',xml_declaration=True)
+  results={}
+  for label,namespaced,qualified,restricted in [('SIMPLES',False,False,False),('SIMPLES_RESTRITO',False,False,True),('NS_LOCAL',True,False,False),('NS_QUALIFICADO',True,True,False),('NS_RESTRITO',True,True,True)]:
+   template(namespaced)
+   opts=['--id-attr:Id',ns+':infDPS' if qualified else 'infDPS']
+   if restricted: opts+=['--enabled-reference-uris','same-doc']
+   (t/'probe-signed.xml').unlink(missing_ok=True)
+   ok=report(label+'_SIGN',synthetic(['--sign',*opts,'--privkey-pem','probe-key.pem','--output','probe-signed.xml','probe.xml']))
+   if ok: ok=report(label+'_VERIFY',synthetic(['--verify',*opts,'--pubkey-pem','probe-public.pem','probe-signed.xml']))
+   results[label]=ok
+  if not results['NS_RESTRITO']: raise RuntimeError('PROBE_FAILED')
   print('XMLSEC_AUTOTESTE: OK',flush=True)
- finally:
-  for f in (fake_key,fake_xml,fake_signed): f.unlink(missing_ok=True)
  stage='ASSINATURA'
  print('XMLSEC_OPERACAO: ASSINAR_DPS',flush=True)
  idarg=ns+':infDPS'

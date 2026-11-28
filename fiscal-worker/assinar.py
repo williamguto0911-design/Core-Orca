@@ -119,9 +119,44 @@ try:
  root.write(str(p/'template.xml'),encoding='UTF-8',xml_declaration=True)
  print('XML_TEMPLATE: OK',flush=True)
  def xmlsec_run(args):
-  result=subprocess.run(['xmlsec1',*args],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+  # Never emit raw stdout/stderr: these can contain fiscal data and paths.
+  try:
+   result=subprocess.run(['xmlsec1',*args],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+  except FileNotFoundError:
+   print('XMLSEC_DISPONIVEL: NAO',flush=True)
+   print('XMLSEC_CATEGORIA: EXECUTAVEL_AUSENTE',flush=True); raise
+  except subprocess.TimeoutExpired:
+   print('XMLSEC_CATEGORIA: TIMEOUT',flush=True); raise
+  except PermissionError:
+   print('XMLSEC_CATEGORIA: PERMISSION',flush=True); raise
+  print('XMLSEC_DISPONIVEL: SIM',flush=True)
+  print('XMLSEC_EXIT: '+str(result.returncode),flush=True)
   if result.returncode:
-   print('XMLSEC_EXIT: '+str(result.returncode),flush=True)
+   raw=result.stderr.decode('utf-8',errors='replace')
+   # Only fixed categories and explicitly allowed library function names.
+   rules=(
+    ('ID',r'xpointer|xmlgetid|id attribute|failed to find.*id|duplicate id'),
+    ('CANONICALIZATION',r'c14n|canonicaliz'),
+    ('OPTION',r'unknown option|unsupported option|not supported.*option|invalid option|parameter.*not supported'),
+    ('CERT',r'x509|certificate|cert-pem'),
+    ('KEY',r'private key|privkey|key not found|key is not found|key data|keys?mngr|keyload|pem_read'),
+    ('REFERENCE',r'reference|same-doc|uri type|uri is not allowed'),
+    ('DIGEST',r'digest'),
+    ('UNSUPPORTED',r'unsupported|not supported|unknown transform|algorithm'),
+    ('NODE',r'node not found|failed to find.*node|invalid node'),
+    ('PERMISSION',r'permission denied'),
+    ('LOAD',r'failed to load|unable to load|failed to open|no such file'),
+    ('CRYPTO',r'openssl|crypto|signature verification'),
+    ('INTERNAL',r'internal error'))
+   categories=[name for name,pattern in rules if re.search(pattern,raw,re.I)]
+   for name in categories or ['UNCLASSIFIED']:
+    print('XMLSEC_CATEGORIA: '+name,flush=True)
+   allowed={'xmlSecXPathDataExecute','xmlSecTransformCtxUriExecute','xmlSecTransformCtxExecute','xmlSecDSigReferenceCtxProcessNode','xmlSecDSigCtxProcessReferences','xmlSecDSigCtxProcessSignatureNode','xmlSecDSigCtxSign','xmlSecDSigCtxVerify','xmlSecOpenSSLAppKeyLoad','xmlSecOpenSSLAppKeyLoadBIO','xmlSecOpenSSLAppKeyCertLoad','xmlSecOpenSSLAppKeyCertLoadBIO','xmlSecOpenSSLX509StoreVerify','xmlSecTransformC14NExecute','xmlSecTransformIdListFindByHref','xmlSecAddIDs','xmlSecOpenSSLEvpSignatureExecute','xmlSecOpenSSLEvpDigestVerify'}
+   funcs=re.findall(r'func=(xmlSec[A-Za-z0-9_]+)(?=[:;\s]|$)',raw)
+   for name in dict.fromkeys(funcs):
+    if name in allowed: print('XMLSEC_FUNCAO: '+name,flush=True)
+   for code in list(dict.fromkeys(re.findall(r'(?:^|[;:])error=([0-9]{1,5})(?=[:;\s]|$)',raw,re.M)))[:20]:
+    print('XMLSEC_ERRO_NUM: '+code,flush=True)
    raise RuntimeError('XMLSEC')
  stage='ASSINATURA'
  print('MOTOR_ASSINATURA: XMLSEC',flush=True)

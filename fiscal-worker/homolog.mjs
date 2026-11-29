@@ -11,7 +11,7 @@ let stage='CONFIG', dir, pfx;
 async function rpc(action, extra={}){const r=await fetch(new URL('/functions/v1/core-orca-fiscal-homolog',url),{method:'POST',headers:{'x-fiscal-token':token,'content-type':'application/json'},body:JSON.stringify({action,...extra}),redirect:'error',signal:AbortSignal.timeout(20000)});console.log('WORKER_'+action.toUpperCase()+'_HTTP_'+r.status);if(!r.ok)throw Error('RPC');return r.json()}
 async function salvar(body){const r=await fetch(new URL('/functions/v1/core-orca-fiscal-homolog-save',url),{method:'POST',headers:{'x-fiscal-token':token,'content-type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(30000)});console.log('PERSISTENCIA_HTTP: '+r.status);if(!r.ok||(await r.json()).ok!==true)throw Error('PERSISTENCIA');}
 try{
- const enviar=process.env.FISCAL_ENVIAR==='SIM';const recuperar=process.env.FISCAL_RECUPERAR==='SIM';if(enviar&&recuperar)throw Error('MODO'); if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))console.log('COMMIT: '+process.env.GITHUB_SHA);console.log('V059.11.25 / HOMOLOGACAO / '+(enviar?'TRANSMISSAO AUTORIZADA':'SOMENTE DIAGNOSTICO'));
+ const enviar=process.env.FISCAL_ENVIAR==='SIM';const recuperar=process.env.FISCAL_RECUPERAR==='SIM';if(enviar&&recuperar)throw Error('MODO'); if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))console.log('COMMIT: '+process.env.GITHUB_SHA);console.log('V059.11.26 / HOMOLOGACAO / '+(enviar?'TRANSMISSAO AUTORIZADA':'SOMENTE DIAGNOSTICO'));
  const urlOK=/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url||'');
  const tokenOK=/^[a-f0-9]{64}$/i.test(token||'');
  console.log('CONFIG_SUPABASE_URL: '+(!url?'AUSENTE':urlOK?'OK':'FORMATO_INVALIDO'));

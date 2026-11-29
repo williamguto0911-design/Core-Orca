@@ -13,7 +13,7 @@ def audit(xml, cert):
   if name=='REGAPTRIBSN' and not v and val('n:prest/n:regTrib/n:opSimpNac')=='2':
    print('AUDIT_REGAPTRIBSN: AUSENTE_MEI'); continue
   print('AUDIT_'+name+': '+(v if re.fullmatch(pattern,v) else 'AUSENTE_OU_INVALIDO'))
- cnpj=val('n:prest/n:CNPJ'); ident=info.get('Id',''); ok=bool(re.fullmatch(r'\d{14}',cnpj) and ident.startswith('DPS42020082'+cnpj))
+ cnpj=val('n:prest/n:CNPJ'); ident=info.get('Id',''); ok=bool(re.fullmatch(r'\d{14}',cnpj) and val('n:cLocEmi')=='4208302' and ident.startswith('DPS42083022'+cnpj))
  print('AUDIT_CNPJ_ID: '+('OK' if ok else 'FALHA'))
  if not ok: return False
  # ICP-Brasil otherName CNPJ OID, DER string with 14 digits only.

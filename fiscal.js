@@ -51,12 +51,12 @@ window.coreOrcaNfseContext = () => {
   return {client: sb, identity: JSON.stringify([currentSession.user.id,currentUserProfile.empresa_id])};
 };
 
-// V059.11.33 — consulta preparatória, sem emissão.
+// V059.11.34 — consulta preparatória, sem emissão.
 async function fiscalPrevia(id){
  const context=window.coreOrcaNfseContext?.();if(!context)return;
  try{const {previa:p}=await fiscalCall('nfse-preview',{id});
  if(window.coreOrcaNfseContext?.()?.identity!==context.identity)return;
- const campos=[['Documento',p.documento],['Emissor',p.emissor],['CNPJ',p.cnpj],['Município IBGE',p.municipio],['Regime',p.regime],['Código nacional',p.ctn],['Código municipal',p.ctm],['Tomador',p.tomador],['Valor',p.valor==null?'—':money(p.valor)],['Descrição',p.descricao]];
+ const campos=[['Documento',p.documento],['Emissor',p.emissor],['CNPJ',p.cnpj],['Município IBGE',p.municipio],['Regime',p.regime],['Código nacional',p.ctn],['Código municipal',p.ctm],['Tomador',p.tomador],['CPF/CNPJ do tomador',p.tomador_documento],['Tipo de pessoa',p.tomador_tipo],['Ambiente configurado',p.ambiente],['Valor',p.valor==null?'—':money(p.valor)],['Descrição',p.descricao]];
  openModal('Conferência fiscal — homologação', '<p>Prévia de dados. Nenhuma DPS gerada ou transmitida.</p>'+campos.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(String(v??'—'))+'</p>').join('')+'<p>'+esc(p.pendencias.length?p.pendencias.join('; '):'Conferências básicas concluídas. Dados tributários completos ainda pendentes.')+'</p>');
  }catch(e){if(window.coreOrcaNfseContext?.()?.identity===context.identity)toast(e.message)}
 }

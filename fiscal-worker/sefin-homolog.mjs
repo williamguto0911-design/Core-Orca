@@ -42,13 +42,14 @@ export function descricaoSegura(msg){
  const allowed=new Set('o a os as um uma de do da dos das em no na nos nas ao aos para por pelo pela e ou que se com sem nao deve devera pode ser estar esta esta cadastrado cadastrada cadastro nacional contribuinte contribuintes municipio municipal municipios emitente emissor prestador servico servicos cnpj cpf mei microempreendedor individual inscricao federal informado informada correspondente pertence pertencente localizado localizada encontrado encontrada existe existente habilitado habilitada autorizado autorizada ativo ativa optante simples regime tributario diferente divergente invalido invalida obrigatorio obrigatoria permitido permitida somente ambiente homologacao producao restrita dps nfse codigo possui possuir consta constar vinculado vinculada vinculo estabelecimento domicilio fiscal situacao regular irregular data competencia emissao identificado identificada identificacao igual incorreto incorreta nao consta'.split(' '));
  return msg.slice(0,500).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+|[0-9]+|[^\s]/g)?.map(t=>allowed.has(t)?t:'[omitido]').join(' ')||'VAZIA';
 }
+export function municipioHomologValido(id,raw){return id.slice(3,10)==='4208302' && /<cLocEmi>4208302<\/cLocEmi>/.test(raw);}
 export async function transmitir({xml,id,credentials}){
  if(!/^DPS\d{42}$/.test(id))throw Error('ID');
  if(!/<tpAmb>2<\/tpAmb>/.test(xml.toString('utf8')))throw Error('AMBIENTE');
  const raw=xml.toString('utf8');
  if(!raw.includes('Id="'+id+'"'))throw Error('ID_XML');
- if(id.slice(3,10)!=='4202008'||!/<cLocEmi>4202008<\/cLocEmi>/.test(raw))throw Error('MUNICIPIO');
- console.log('SEFIN_MUNICIPIO_EMISSOR: 4202008');
+ if(!municipioHomologValido(id,raw))throw Error('MUNICIPIO');
+ console.log('SEFIN_MUNICIPIO_EMISSOR: 4208302');
  console.log('SEFIN_ID_XML: OK');
  console.log('SEFIN_ID_TAMANHO: '+id.length);
  console.log('SEFIN_ID_COMPONENTES: 7/1/14/5/15');

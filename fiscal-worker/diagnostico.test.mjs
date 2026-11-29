@@ -7,3 +7,11 @@ test('rejeita rota arbitraria',async()=>assert.rejects(consultaMunicipal({},'/nf
 test('docs sem credenciais e fallback municipal',async()=>{const paths=[];const cred={key:'secret'};await diagnosticar(cred,async(c,p)=>{paths.push(p);if(p.includes('4202008'))assert.equal(c,cred);else assert.deepEqual(c,{});return {status:404}});assert.equal(paths.filter(p=>p.includes('4202008')).length,2)});
 test('sem fallback municipal 403',async()=>{let n=0;await diagnosticar({},async(_,p)=>{if(p.includes('4202008'))n++;return {status:403}});assert.equal(n,1)});
 test('resumo distingue especificacao e consulta municipal',async()=>{const result=await diagnosticar({},async(_,p)=>p.includes('4202008')?{status:404}: {status:200,json:{openapi:'3.0.0',paths:{'/municipio':{get:{}}}}});assert.deepEqual(result,{docs:3,specs:3,rotas:3,municipal:404});});
+import {safePath,errorCode,metadata,probe} from './transporte.mjs';
+import {diagnosticoTransporte} from './diagnostico.mjs';
+test('rotas seguras',()=>{assert.equal(safePath('/cnc/docs/index.html'),true);for(const p of ['/cnc/../nfse','/cnc?token=x','//other/cnc','/nfse'])assert.equal(safePath(p),false);});
+test('erro sem dados sensiveis',()=>{assert.equal(errorCode({code:'ECONNRESET'}),'ECONNRESET');assert.equal(errorCode(Error('secret 123')),'ERRO_NAO_CLASSIFICADO');});
+test('redirect externo bloqueado',()=>assert.deepEqual(metadata({'content-type':'text/html; charset=utf-8',location:'https://other.example/secret'}),{type:'text/html',redirect:'EXTERNO_BLOQUEADO'}));
+test('redirect local nao seguido',()=>assert.equal(metadata({location:'/cnc/docs?secret=x'}).redirect,'MESMO_HOST_NAO_SEGUIDO'));
+test('probe bloqueia rota arbitraria',async()=>assert.rejects(probe({},'/nfse')));
+test('matriz de transporte',async()=>{const cred={key:'secret',cert:'cert'};const calls=[];await diagnosticoTransporte(cred,async(c,p,h)=>{calls.push([c,p,h]);return {status:404,tls:'VALIDADO',alpn:h,type:'text/html',redirect:'AUSENTE'}},async()=> 'OK');assert.equal(calls.length,16);assert.equal(calls.filter(x=>x[0]===cred).length,8);assert.equal(calls.filter(x=>x[2]==='h2').length,8);});

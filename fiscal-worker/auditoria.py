@@ -3,7 +3,7 @@ from lxml import etree as E
 from cryptography import x509
 from cryptography.x509.oid import ObjectIdentifier
 
-def audit(xml, cert):
+def audit(xml, cert, municipio):
  ns={'n':'http://www.sped.fazenda.gov.br/nfse'}
  root=E.fromstring(xml,E.XMLParser(resolve_entities=False,no_network=True,load_dtd=False))
  info=root.find('n:infDPS',ns)
@@ -13,7 +13,7 @@ def audit(xml, cert):
   if name=='REGAPTRIBSN' and not v and val('n:prest/n:regTrib/n:opSimpNac')=='2':
    print('AUDIT_REGAPTRIBSN: AUSENTE_MEI'); continue
   print('AUDIT_'+name+': '+(v if re.fullmatch(pattern,v) else 'AUSENTE_OU_INVALIDO'))
- cnpj=val('n:prest/n:CNPJ'); ident=info.get('Id',''); ok=bool(re.fullmatch(r'\d{14}',cnpj) and val('n:cLocEmi')=='4208302' and ident.startswith('DPS42083022'+cnpj))
+ cnpj=val('n:prest/n:CNPJ'); ident=info.get('Id',''); ok=bool(re.fullmatch(r'\d{14}',cnpj) and re.fullmatch(r'[0-9]{7}',municipio) and val('n:cLocEmi')==municipio and ident.startswith('DPS'+municipio+'2'+cnpj))
  print('AUDIT_CNPJ_ID: '+('OK' if ok else 'FALHA'))
  if not ok: return False
  # ICP-Brasil otherName CNPJ OID, DER string with 14 digits only.
@@ -29,5 +29,5 @@ def audit(xml, cert):
  return match
 if __name__=='__main__':
  try:
-  p=pathlib.Path(sys.argv[1]); ok=audit((p/'signed.xml').read_bytes(),x509.load_pem_x509_certificate((p/'cert.pem').read_bytes())); sys.exit(0 if ok else 1)
+  p=pathlib.Path(sys.argv[1]); ok=audit((p/'signed.xml').read_bytes(),x509.load_pem_x509_certificate((p/'cert.pem').read_bytes()),(p/'municipio.txt').read_text().strip()); sys.exit(0 if ok else 1)
  except Exception: print('AUDIT_EXECUCAO: FALHA'); sys.exit(1)

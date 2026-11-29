@@ -44,3 +44,9 @@ async function fiscalConfigLoad(){try{const {config:c}=await fiscalCall('config-
 document.addEventListener('DOMContentLoaded',()=>{$('fiscal-uf').innerHTML=fiscalUFs.map(u=>`<option>${u}</option>`).join('');$('fiscal-uf').onchange=()=>fiscalCities($('fiscal-uf').value);document.querySelector('[data-config-tab="certificado"]').addEventListener('click',fiscalConfigLoad);$('fiscal-config-form').onsubmit=async e=>{e.preventDefault();e.submitter.disabled=true;try{await fiscalCall('config-save',{uf:$('fiscal-uf').value,municipio:$('fiscal-municipio').value,regime:$('fiscal-regime').value,im:$('fiscal-im').value,ctn:$('fiscal-ctn').value,ctm:$('fiscal-ctm').value,ambiente:$('fiscal-amb').value});toast('Dados fiscais salvos. Emissão ainda bloqueada; teste a conexão fiscal.')}catch(e){toast(e.message)}finally{e.submitter.disabled=false}}});
 
 async function fiscalTestMTLS(){const el=$('fiscal-mtls-result'),btn=$('fiscal-mtls-test');btn.disabled=true;el.textContent='Executando testes de rede (até 35 segundos)...';try{const r=await fiscalCall('test-mtls');el.style.whiteSpace='pre-wrap';el.textContent=['Diagnóstico V058.4',...(r.diagnostico||[]).map(x=>x.etapa+' — '+x.status.toUpperCase()+': '+x.detalhe),r.mensagem].join('\n')}catch(e){el.textContent=e.message}finally{btn.disabled=false}}
+
+// V059.11.30 — ponte de consulta somente leitura, sem expor credenciais.
+window.coreOrcaNfseContext = () => {
+  if (!currentSession?.user?.id || !currentUserProfile?.empresa_id || currentUserProfile.tipo !== 'gerente' || currentUserProfile.is_platform_admin || !commercialModuleEnabled('notas_fiscais') || currentPage !== 'notas-fiscais' || $('app').classList.contains('hidden')) return null;
+  return {client: sb, identity: JSON.stringify([currentSession.user.id,currentUserProfile.empresa_id])};
+};

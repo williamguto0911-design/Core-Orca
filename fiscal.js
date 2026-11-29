@@ -65,9 +65,10 @@ async function fiscalDpsDraft(id){
  const context=window.coreOrcaNfseContext?.();if(!context)return;
  const localPrestacao=prompt('Código IBGE de 7 dígitos do município da prestação do serviço:');if(localPrestacao===null)return;
  if(!/^\d{7}$/.test(localPrestacao)){toast('Código IBGE inválido');return;}
- if(!confirm('Confirma que a classificação e a incidência tributária foram conferidas pelo responsável fiscal? Será baixado somente um rascunho incompleto, sem validade fiscal.'))return;
- try{const r=await fiscalCall('dps-draft',{id,localPrestacao,confirmarTributacao:true});if(window.coreOrcaNfseContext?.()?.identity!==context.identity)return;
+ const competencia=prompt('Data de competência (AAAA-MM-DD):');if(!competencia)return;
+ if(!confirm('Confirma com o responsável fiscal: MEI, serviço tributável, sem retenção de ISS, sem destinatário distinto, sem regime especial e classificação correta? Apenas prévia interna sem validade fiscal.'))return;
+ try{const r=await fiscalCall('dps-draft',{id,localPrestacao,competencia,tributacao:"mei_tributavel_sem_retencao",confirmarTributacao:true});if(window.coreOrcaNfseContext?.()?.identity!==context.identity)return;
  if(r.rascunho!==true||r.transmissao!==false||typeof r.xml!=='string')throw Error('Retorno inesperado');
- const url=URL.createObjectURL(new Blob([r.xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download='rascunho-dps.xml';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Rascunho baixado. Nenhuma transmissão realizada.');
+ const url=URL.createObjectURL(new Blob([r.xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download='previa-dps-'+r.numero+'.xml';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Rascunho baixado. Nenhuma transmissão realizada.');
  }catch(e){if(window.coreOrcaNfseContext?.()?.identity===context.identity)toast(e.message)}
 }

@@ -1,15 +1,6 @@
 name: Fiscal - Homologacao
 on:
   workflow_dispatch:
-    inputs:
-      enviar:
-        description: 'Transmitir DPS exclusivamente em producao restrita?'
-        type: boolean
-        default: false
-      recuperar:
-        description: Consultar DPS existente e salvar sem transmitir?
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,10 +23,10 @@ jobs:
           .fiscal-venv/bin/python -m pip install --only-binary=:all: lxml==6.2.0 xmlsec==1.3.18 cryptography==50.0.2 cffi==2.1.1 pycparser==3.11 typing-extensions==4.16.0
           .fiscal-venv/bin/python -c "import lxml.etree, xmlsec, cryptography; print(xmlsec.__version__)"
           sha256sum fiscal-worker/assinar.py fiscal-worker/homolog.mjs fiscal-worker/sefin-homolog.mjs
-      - name: Validar, assinar e opcionalmente transmitir DPS de teste
+      - name: Validar e assinar DPS sem transmitir
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           CORE_ORCA_HOMOLOG_TOKEN: ${{ secrets.CORE_ORCA_HOMOLOG_TOKEN }}
-          FISCAL_RECUPERAR: ${{ inputs.recuperar && 'SIM' || 'NAO' }}
-          FISCAL_ENVIAR: ${{ inputs.enviar && 'SIM' || 'NAO' }}
+          FISCAL_RECUPERAR: 'NAO'
+          FISCAL_ENVIAR: 'NAO'
         run: node fiscal-worker/homolog.mjs

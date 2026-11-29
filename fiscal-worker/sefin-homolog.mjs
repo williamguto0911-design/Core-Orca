@@ -68,7 +68,7 @@ export async function transmitir({xml,id,credentials}){
   const c=e?.Codigo??e?.codigo; if(c!=='E0041')continue;
   const msg=e?.Descricao??e?.descricao??e?.Mensagem??e?.mensagem;
   console.log('SEFIN_E0041_DESCRICAO_PRESENTE: '+(typeof msg==='string'&&msg.length?'SIM':'NAO'));
-  if(typeof msg==='string'){const n=msg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); for(const word of ['municipio','emitente','cnpj','mei','cadastro','assinatura','certificado'])if(n.includes(word))console.log('SEFIN_E0041_TERMO: '+word.toUpperCase());}
+  if(typeof msg==='string'){const safe=msg.replace(/[\p{N}]/gu,'*').replace(/[\r\n\t]/g,' ').replace(/[<>]/g,'').slice(0,500); /* Do not log arbitrary server text: only fixed rule vocabulary. */ console.log('SEFIN_E0041_DESCRICAO_TAMANHO: '+safe.length);const n=msg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); for(const word of ['municipio','emitente','cnpj','mei','cadastro','assinatura','certificado'])if(n.includes(word))console.log('SEFIN_E0041_TERMO: '+word.toUpperCase());}
  }
  if(autorizacaoRecebida(result)){
   const nfse=gunzipSync(Buffer.from(result.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT});if(!nfse.length)throw Error('RETORNO');console.log('SEFIN_AUTORIZACAO: RETORNO_RECEBIDO');return;

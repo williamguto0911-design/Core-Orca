@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {route,classify} from './diagnostico-producao-v1218.mjs';
+const h={tls:true,version:'1.1',status:404};
+const g={...h,json:{tipoAmbiente:1,erros:[{Codigo:'E2404'}]}};
+test('rota fixa de consulta sem prefixo DPS',()=>assert.equal(route('4208302','11222333000181','000000000000001'),'https://sefin.nfse.gov.br/SefinNacional/dps/420830221122233300018189999000000000000001'));
+test('rejeita rota injetada',()=>assert.throws(()=>route('4208302','bad','000000000000001')));
+test('consulta negativa em producao',()=>assert.equal(classify(h,g),'NEGATIVA_PRODUCAO'));
+test('ambiente restrito bloqueado',()=>assert.equal(classify(h,{...g,json:{...g.json,tipoAmbiente:2}}),'INDETERMINADA'));
+test('ambiente zero nao presumido',()=>assert.equal(classify(h,{...g,json:{...g.json,tipoAmbiente:0}}),'INDETERMINADA'));
+test('404 generico nao confirma',()=>assert.equal(classify(h,{...g,json:{tipoAmbiente:1}}),'INDETERMINADA'));
+test('tls nao confirmado bloqueia',()=>assert.equal(classify({...h,tls:false},g),'TLS_NAO_CONFIRMADO'));
+test('HTTP2 bloqueado',()=>assert.equal(classify({...h,version:'2'},g),'TLS_NAO_CONFIRMADO'));
+test('consulta localizada nao divulga chave',()=>assert.equal(classify({...h,status:200},{...g,status:200,json:{tipoAmbiente:1,chaveAcesso:'1'.repeat(50)}}),'LOCALIZADA_PRODUCAO'));
+test('outro erro nao confirma ausencia',()=>assert.equal(classify(h,{...g,json:{tipoAmbiente:1,erros:[{Codigo:'E2404'},{Codigo:'E9999'}]}}),'INDETERMINADA'));

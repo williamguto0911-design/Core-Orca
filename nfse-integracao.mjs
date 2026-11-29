@@ -1,15 +1,17 @@
-import { montarNotasFiscais } from './notas-fiscais.mjs';
-const page=document.getElementById('page-notas-fiscais');
-const app=document.getElementById('app');
-const host=document.getElementById('nfse-autorizadas');
-const status=document.getElementById('nfse-integracao-status');
-let client=null,dispose=null,epoch=0;
-function limpar(){epoch++;dispose?.();dispose=null;host.replaceChildren();status.textContent='';}
-// Called by the existing application with its authenticated client, never a new client.
-window.coreOrcaNfseConectar=function(c){limpar();client=null;if(!c?.auth?.getUser||!c?.functions?.invoke)throw Error('Cliente Supabase inválido');client=c;};
-window.coreOrcaNfseLimpar=limpar;
+import { montarNotasFiscais } from './notas-fiscais.mjs?v=059.11.30';
+const page=document.getElementById('page-notas-fiscais'),app=document.getElementById('app'),host=document.getElementById('nfse-autorizadas'),status=document.getElementById('nfse-integracao-status');
+let dispose=null,epoch=0,identity=null;
+function limpar(){epoch++;dispose?.();dispose=null;identity=null;host.replaceChildren();status.textContent='';}
+const context=()=>window.coreOrcaNfseContext?.();
 function visible(){return !page.classList.contains('hidden')&&!app.classList.contains('hidden');}
-const observer=new MutationObserver(()=>{if(!visible())limpar();});
+const observer=new MutationObserver(()=>{if(!visible()||(identity&&context()?.identity!==identity))limpar();});
 for(const el of [page,app])observer.observe(el,{attributes:true,attributeFilter:['class']});
-document.getElementById('logout-btn').addEventListener('click',()=>{limpar();client=null;},{capture:true});
-document.getElementById('nfse-consultar').addEventListener('click',async()=>{limpar();const ticket=epoch;if(!client){status.textContent='Integração pendente: conectar o cliente Supabase existente no app.js.';return;}try{const {data,error}=await client.auth.getUser();if(ticket!==epoch||!visible())return;if(error||!data?.user)throw Error();dispose=montarNotasFiscais(host,client);}catch{if(ticket===epoch)status.textContent='Sessão indisponível. Entre novamente.';}});
+document.getElementById('logout-btn').addEventListener('click',limpar,{capture:true});
+document.getElementById('nfse-consultar').addEventListener('click',async()=>{
+ limpar();const ticket=epoch,c=context();if(!c||!visible()){status.textContent='Consulta indisponível: sessão ou permissão de gerente não confirmada.';return;}
+ identity=c.identity;const valid=()=>ticket===epoch&&visible()&&context()?.identity===c.identity;
+ try{const {data,error}=await c.client.auth.getUser();if(!valid())return;if(error||!data?.user||JSON.parse(c.identity)[0]!==data.user.id)throw Error();
+ const scoped={auth:c.client.auth,functions:{invoke:async(...args)=>{if(!valid())throw Error('Contexto alterado');const result=await c.client.functions.invoke(...args);if(!valid())throw Error('Contexto alterado');return result;}}};
+ dispose=montarNotasFiscais(host,scoped);
+ }catch{if(valid())status.textContent='Sessão indisponível. Entre novamente.';}
+});

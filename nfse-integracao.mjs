@@ -1,4 +1,4 @@
-import { montarNotasFiscais } from './notas-fiscais.mjs?v=059.11.30';
+import { montarNotasFiscais } from './notas-fiscais.mjs?v=059.12.17';
 const page=document.getElementById('page-notas-fiscais'),app=document.getElementById('app'),host=document.getElementById('nfse-autorizadas'),status=document.getElementById('nfse-integracao-status');
 let dispose=null,epoch=0,identity=null;
 function limpar(){epoch++;dispose?.();dispose=null;identity=null;host.replaceChildren();status.textContent='';}

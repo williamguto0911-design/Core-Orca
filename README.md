@@ -1,0 +1,2 @@
+# V059.12.11
+Substituir fiscal.js na raiz. Ctrl+F5. Em nota vinculada, Visualizar NFS-e, Baixar XML ou Imprimir espelho / salvar PDF. Espelho local de homologação, não DANFSe oficial. Sem alterações SQL, workers ou secrets. Não implementa cancelamento fiscal, certificados multiempresa ou preparação automática de novas DPS. Produção permanece bloqueada. Teste de sintaxe Node realizado; teste de navegador e integração pendentes. Se XML não estiver vinculado, não haverá visualização.

@@ -6,6 +6,10 @@ on:
         description: 'Transmitir DPS exclusivamente em producao restrita?'
         type: boolean
         default: false
+      recuperar:
+        description: Consultar DPS existente e salvar sem transmitir?
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -32,5 +36,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           CORE_ORCA_HOMOLOG_TOKEN: ${{ secrets.CORE_ORCA_HOMOLOG_TOKEN }}
+          FISCAL_RECUPERAR: ${{ inputs.recuperar && 'SIM' || 'NAO' }}
           FISCAL_ENVIAR: ${{ inputs.enviar && 'SIM' || 'NAO' }}
         run: node fiscal-worker/homolog.mjs

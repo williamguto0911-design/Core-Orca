@@ -10,7 +10,7 @@ const {SUPABASE_URL:url,CORE_ORCA_HOMOLOG_TOKEN:token}=process.env;
 let stage='CONFIG', dir, pfx;
 async function rpc(action, extra={}){const r=await fetch(new URL('/functions/v1/core-orca-fiscal-homolog',url),{method:'POST',headers:{'x-fiscal-token':token,'content-type':'application/json'},body:JSON.stringify({action,...extra}),redirect:'error',signal:AbortSignal.timeout(20000)});console.log('WORKER_'+action.toUpperCase()+'_HTTP_'+r.status);if(!r.ok)throw Error('RPC');return r.json()}
 try{
- const enviar=process.env.FISCAL_ENVIAR==='SIM'; if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))console.log('COMMIT: '+process.env.GITHUB_SHA);console.log('V059.11.8 / HOMOLOGACAO / '+(enviar?'TRANSMISSAO AUTORIZADA':'SOMENTE DIAGNOSTICO'));
+ const enviar=false; if(process.env.FISCAL_ENVIAR==='SIM')console.log('ENVIO_BLOQUEADO: VERSAO_EXCLUSIVAMENTE_DIAGNOSTICA'); if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||''))console.log('COMMIT: '+process.env.GITHUB_SHA);console.log('V059.11.9 / HOMOLOGACAO / '+(enviar?'TRANSMISSAO AUTORIZADA':'SOMENTE DIAGNOSTICO'));
  const urlOK=/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url||'');
  const tokenOK=/^[a-f0-9]{64}$/i.test(token||'');
  console.log('CONFIG_SUPABASE_URL: '+(!url?'AUSENTE':urlOK?'OK':'FORMATO_INVALIDO'));

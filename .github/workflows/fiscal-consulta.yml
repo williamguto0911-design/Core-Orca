@@ -1,0 +1,19 @@
+name: Fiscal - Consulta armazenamento
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consulta:
+    runs-on: ubuntu-22.04
+    environment: fiscal-diagnostico
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verificar nota armazenada sem emitir
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CORE_ORCA_HOMOLOG_TOKEN: ${{ secrets.CORE_ORCA_HOMOLOG_TOKEN }}
+        run: node fiscal-worker/consulta-cli.mjs

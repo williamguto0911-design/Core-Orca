@@ -43,7 +43,7 @@ export function descricaoSegura(msg){
  return msg.slice(0,500).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+|[0-9]+|[^\s]/g)?.map(t=>allowed.has(t)?t:'[omitido]').join(' ')||'VAZIA';
 }
 export function municipioHomologValido(id,raw){return id.slice(3,10)==='4208302' && /<cLocEmi>4208302<\/cLocEmi>/.test(raw);}
-export async function transmitir({xml,id,credentials}){
+export async function transmitir({xml,id,credentials, somenteConsulta=false}){
  if(!/^DPS\d{42}$/.test(id))throw Error('ID');
  if(!/<tpAmb>2<\/tpAmb>/.test(xml.toString('utf8')))throw Error('AMBIENTE');
  const raw=xml.toString('utf8');
@@ -62,11 +62,11 @@ export async function transmitir({xml,id,credentials}){
  const old=await call('GET',path,credentials);console.log('SEFIN_GET_HTTP: '+old.status);codes(old.json);
  diagnostico(old.json,consultaNegativa(pre,old));
  if(pre.status===200||old.status===200){
-  if(old.status===200&&/^\d{50}$/.test(old.json?.chaveAcesso??'')&&ambiente(old.json)==='RESTRITO'){console.log('SEFIN_DPS_JA_PROCESSADA: SIM');return;}
+  if(old.status===200&&/^\d{50}$/.test(old.json?.chaveAcesso??'')&&ambiente(old.json)==='RESTRITO'){console.log('SEFIN_DPS_JA_PROCESSADA: SIM');const recovered=await call('GET','/nfse/'+old.json.chaveAcesso,credentials);return extrairNota(recovered,old.json.chaveAcesso);}
   throw Error('CONSULTA_EXISTENTE');
  }
  if(!consultaLiberada(pre,old)){console.log('SEFIN_ENVIO: BLOQUEADO_CONSULTA');throw Error('CONSULTA');}
- console.log('SEFIN_DUPLICIDADE: NAO_LOCALIZADA');
+ console.log('SEFIN_DUPLICIDADE: NAO_LOCALIZADA');if(somenteConsulta)throw Error('NOTA_NAO_LOCALIZADA');
  const zipped=gzipSync(xml);if(!gunzipSync(zipped).equals(xml))throw Error('GZIP');console.log('GZIP_BASE64: OK');
  console.log('SEFIN_ETAPA: POST');
  let result;try{result=await call('POST','/nfse',credentials,JSON.stringify({dpsXmlGZipB64:zipped.toString('base64')}));}catch{console.log('SEFIN_ENVIO: RESULTADO_INDETERMINADO_CONSULTAR_ANTES_DE_REPETIR');throw Error('POST');}
@@ -78,9 +78,17 @@ export async function transmitir({xml,id,credentials}){
   if(typeof msg==='string'){console.log('SEFIN_E0041_DESCRICAO_SEGURA: '+descricaoSegura(msg));const safe=msg.replace(/[\p{N}]/gu,'*').replace(/[\r\n\t]/g,' ').replace(/[<>]/g,'').slice(0,500); /* Do not log arbitrary server text: only fixed rule vocabulary. */ console.log('SEFIN_E0041_DESCRICAO_TAMANHO: '+safe.length);const n=msg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); for(const word of ['municipio','emitente','cnpj','mei','cadastro','assinatura','certificado'])if(n.includes(word))console.log('SEFIN_E0041_TERMO: '+word.toUpperCase());}
  }
  if(autorizacaoRecebida(result)){
-  const nfse=gunzipSync(Buffer.from(result.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT});if(!nfse.length)throw Error('RETORNO');console.log('SEFIN_AUTORIZACAO: RETORNO_RECEBIDO');return;
+  const nota=extrairNota(result);console.log('SEFIN_AUTORIZACAO: RETORNO_RECEBIDO');return nota;
  }
  console.log('SEFIN_POST_CHAVE_PRESENTE: '+(/^\d{50}$/.test(result.json?.chaveAcesso??'')?'SIM':'NAO'));
  console.log('SEFIN_POST_XML_PRESENTE: '+(typeof result.json?.nfseXmlGZipB64==='string'?'SIM':'NAO'));
  console.log('SEFIN_ENVIO: NAO_CONFIRMADO_CONSULTAR_ANTES_DE_REPETIR');throw Error('RETORNO');
+}
+
+export function extrairNota(result,esperada){
+ if(!autorizacaoRecebida(result))throw Error('RETORNO');
+ const chave=result.json.chaveAcesso;if(esperada&&chave!==esperada)throw Error('RETORNO');
+ const xml=gunzipSync(Buffer.from(result.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT}).toString('utf8');
+ if(!xml.trim()||!/<(?:\w+:)?NFSe(?:\s|>)/.test(xml)||!xml.includes('NFS'+chave))throw Error('RETORNO');
+ return {chave,xml};
 }

@@ -27,3 +27,8 @@ test('descricao E0041 preserva regra e omite identificadores',()=>{const r=descr
 test('descricao ausente',()=>assert.equal(descricaoSegura(null),'AUSENTE'));
 
 for(const [idMun,xmlMun,ok] of [["4208302","4208302",true],["4202008","4208302",false],["4208302","4202008",false],["4202008","4202008",false]]) test(`municipio ${idMun}/${xmlMun}`,()=>assert.equal(municipioHomologValido("DPS"+idMun+"2"+"0".repeat(34),`<cLocEmi>${xmlMun}</cLocEmi>`),ok));
+
+import {extrairNota} from './sefin-homolog.mjs';
+import {gzipSync} from 'node:zlib';
+test('extrai nota autorizada',()=>{const chave='1'.repeat(50),xml=`<NFSe><infNFSe Id="NFS${chave}"/></NFSe>`;assert.deepEqual(extrairNota({status:201,json:{tipoAmbiente:2,chaveAcesso:chave,nfseXmlGZipB64:gzipSync(xml).toString('base64')}}),{chave,xml});});
+test('rejeita chave divergente',()=>assert.throws(()=>extrairNota({status:200,json:{tipoAmbiente:2,chaveAcesso:'1'.repeat(50),nfseXmlGZipB64:'x'}},'2'.repeat(50))));

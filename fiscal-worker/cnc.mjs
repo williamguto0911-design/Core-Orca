@@ -9,7 +9,8 @@ export async function consultarCNC(credentials,id,spec,call=probe,specPath="/cnc
  console.log('DIAG_CNC_BASE: '+(base??'DIVERGENTE'));
  if(base===null)return 'BASE_DIVERGENTE';
  const statuses=[];
- const bases=servers?.length?[base]:[base,''].filter((v,i,a)=>a.indexOf(v)===i);
+ const bases=[base,''].filter((v,i,a)=>a.indexOf(v)===i);
+ console.log('DIAG_CNC_BASES: '+JSON.stringify(bases.map(b=>b+'/cad')));
  console.log('DIAG_CNC_BASE_ORIGEM: '+(servers?.length?'DECLARADA':'AUSENTE'));
  for(const candidate of bases){
  console.log('DIAG_CNC_CAMINHO: '+candidate+'/cad');
@@ -39,7 +40,15 @@ export function resolverBase(servers,specPath){
 export function classificarRetorno(r){
  const j=r.json;const codes=new Set();let n=0;
  function walk(o,d=0){if(!o||typeof o!=='object'||d>5||++n>1000)return;for(const [k,v] of Object.entries(o)){if(/^(codigo|code|codigoErro)$/i.test(k)&&typeof v==='string'&&/^E[0-9]{3,6}$/.test(v))codes.add(v);else if(typeof v==='object')walk(v,d+1);}}
- walk(j);return {tipo:['application/json','application/problem+json','text/html','text/plain'].includes(r.type)?r.type:'OUTRO',json:!!j,codigos:[...codes].slice(0,10),corpo:r.body?'PRESENTE':'VAZIO'};
+ walk(j);return {tipo:['application/json','application/problem+json','text/html','text/plain'].includes(r.type)?r.type:'OUTRO',json:!!j,codigos:[...codes].slice(0,10),corpo:r.body?'PRESENTE':'VAZIO',...(j?{estrutura:estruturaJSON(j)}:{})};
 }
 
 export function classificar404(r){if(r.status!==404)return 'HTTP_'+r.status;const m=classificarRetorno(r);return m.codigos.length?'ERRO_API_COM_CODIGO':m.json?'JSON_SEM_CODIGO':m.tipo==='text/html'?'HTML_404_INCONCLUSIVO':'404_INCONCLUSIVO';}
+
+// Never emit arbitrary keys or values from the response.
+export function estruturaJSON(j){
+ const known=new Set(['status','statusCode','title','detail','type','message','mensagem','descricao','error','erro','errors','erros','codigo','code','codigoErro','data','dados','result','resultado','traceId']);
+ const fields=new Set(), terms=new Set();let nodes=0;
+ function walk(o,d=0){if(!o||typeof o!=='object'||d>5||++nodes>1000)return;for(const [k,v] of Object.entries(o)){if(known.has(k))fields.add(k);if(typeof v==='object')walk(v,d+1);else if(typeof v==='string'&&known.has(k)){for(const [label,re] of [['ROTA',/rota|route|endpoint/i],['CADASTRO',/cadastro|contribuinte|taxpayer/i],['NAO_LOCALIZADO',/não encontr|nao encontr|not found|não localiz/i],['PERMISSAO',/permiss|forbidden|autoriz/i],['MUNICIPIO',/munic[ií]pio/i]])if(re.test(v))terms.add(label);}}}
+ walk(j);return {tipo:Array.isArray(j)?'ARRAY':typeof j,campos:[...fields].sort(),termos:[...terms].sort()};
+}

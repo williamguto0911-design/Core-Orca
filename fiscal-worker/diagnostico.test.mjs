@@ -4,7 +4,7 @@ test('404 nao confirma ausencia cadastral',()=>assert.equal(classificar(404),'RO
 test('403 permissao',()=>assert.equal(classificar(403),'PERMISSAO'));
 test('rotas somente GET relevantes',()=>assert.deepEqual(rotas({openapi:'3.0.0',paths:{'/cnpj/{id}':{get:{security:[{}]}},'/nfse':{post:{}},'/../cnpj':{get:{}}}}),[{path:'/cnpj/{id}',security:'DECLARADA'}]));
 test('rejeita rota arbitraria',async()=>assert.rejects(consultaMunicipal({},'/nfse')));
-test('docs sem credenciais e fallback municipal',async()=>{const paths=[];const cred={key:'secret'};await diagnosticar(cred,async(c,p)=>{paths.push(p);if(p.includes('4202008'))assert.equal(c,cred);else assert.deepEqual(c,{});return {status:404}});assert.equal(paths.filter(p=>p.includes('4202008')).length,2)});
+test('docs com credenciais e fallback municipal',async()=>{const paths=[];const cred={key:'secret'};await diagnosticar(cred,async(c,p)=>{paths.push(p);if(p.includes('4202008'))assert.equal(c,cred);else assert.equal(c,cred);return {status:404}});assert.equal(paths.filter(p=>p.includes('4202008')).length,2)});
 test('sem fallback municipal 403',async()=>{let n=0;await diagnosticar({},async(_,p)=>{if(p.includes('4202008'))n++;return {status:403}});assert.equal(n,1)});
 test('resumo distingue especificacao e consulta municipal',async()=>{const result=await diagnosticar({},async(_,p)=>p.includes('4202008')?{status:404}: {status:200,json:{openapi:'3.0.0',paths:{'/municipio':{get:{}}}}});assert.deepEqual(result,{docs:3,specs:3,rotas:3,municipal:404});});
 import {safePath,errorCode,metadata,probe} from './transporte.mjs';
@@ -15,3 +15,8 @@ test('redirect externo bloqueado',()=>assert.deepEqual(metadata({'content-type':
 test('redirect local nao seguido',()=>assert.equal(metadata({location:'/cnc/docs?secret=x'}).redirect,'MESMO_HOST_NAO_SEGUIDO'));
 test('probe bloqueia rota arbitraria',async()=>assert.rejects(probe({},'/nfse')));
 test('matriz de transporte',async()=>{const cred={key:'secret',cert:'cert'};const calls=[];await diagnosticoTransporte(cred,async(c,p,h)=>{calls.push([c,p,h]);return {status:404,tls:'VALIDADO',alpn:h,type:'text/html',redirect:'AUSENTE'}},async()=> 'OK');assert.equal(calls.length,16);assert.equal(calls.filter(x=>x[0]===cred).length,8);assert.equal(calls.filter(x=>x[2]==='h2').length,8);});
+
+import {assets,parametros} from './diagnostico.mjs';
+test('assets relativos e externos bloqueados',()=>assert.deepEqual(assets(`url: '../swagger/v1/swagger.json', src: './init.js', url: 'https://evil.example/cnc/a.json'`,'/cnc/docs/index.html'),['/cnc/swagger/v1/swagger.json','/cnc/docs/init.js']));
+test('descoberta HTML JS JSON autenticada',async()=>{const cred={key:'x',cert:'y'};const r=await diagnosticar(cred,async(c,p)=>{assert.equal(c,cred);if(p==='/cnc/docs/index.html')return {status:200,body:'src="./init.js"'};if(p==='/cnc/docs/init.js')return {status:200,body:'url: "./custom.json"'};if(p==='/cnc/docs/custom.json')return {status:200,json:{openapi:'3.0',paths:{'/cnpj/{id}':{get:{}}}}};return {status:404};});assert.equal(r.specs,1);assert.equal(r.docs,3);});
+test('parametros obrigatorios',()=>assert.deepEqual(parametros({paths:{'/x':{get:{parameters:[{name:'id',in:'path',required:true},{name:'optional',in:'query'}]}}}},'/x'),['path:id']));

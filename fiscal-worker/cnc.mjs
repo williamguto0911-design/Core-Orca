@@ -67,7 +67,8 @@ export function compararResposta(j,spec,status){const schema=contratoCNC(spec)?.
 export function processamentoCNC(j){
  const keys=Object.keys(j);const get=n=>{const matches=keys.filter(k=>k.toLowerCase()===n.toLowerCase());return matches.length===1?j[matches[0]]:undefined;};
  const names=['TipoAmbiente','VersaoAplicativo','DataHoraProcessamento','StatusProcessamento','Alertas','Erros','LoteConsultaCNC'];
- const numeric=v=>Number.isInteger(v)&&v>=0&&v<=999?v:null;
+ const numeric=v=>{if(typeof v==='string'&&/^\d{1,3}$/.test(v))v=Number(v);return Number.isInteger(v)&&v>=0&&v<=999?v:null;};
+ const shape=v=>v===undefined?'AUSENTE':v===null?'NULO':typeof v==='string'?(v.trim()===''?'STRING_VAZIA':/^\d{1,3}$/.test(v)?'STRING_NUMERICA':'STRING_NAO_NUMERICA'):Array.isArray(v)?'ARRAY':typeof v==='number'?'NUMBER':typeof v==='boolean'?'BOOLEAN':'OBJECT';
  const count=v=>Array.isArray(v)?v.length:null;
- return {camposPresentes:names.filter(n=>get(n)!==undefined),tipoAmbiente:numeric(get('TipoAmbiente')),statusProcessamento:numeric(get('StatusProcessamento')),alertas:count(get('Alertas')),erros:count(get('Erros')),registros:count(get('LoteConsultaCNC')),objetoVazio:!Array.isArray(j)&&keys.length===0};
+ return {camposPresentes:names.filter(n=>get(n)!==undefined),tipoAmbiente:numeric(get('TipoAmbiente')),statusProcessamento:numeric(get('StatusProcessamento')),tiposMetadados:Object.fromEntries(names.slice(0,4).map(n=>[n,shape(get(n))])),alertas:count(get('Alertas')),erros:count(get('Erros')),registros:count(get('LoteConsultaCNC')),objetoVazio:!Array.isArray(j)&&keys.length===0};
 }

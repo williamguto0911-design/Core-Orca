@@ -4,3 +4,7 @@ test('consultas restritas',async()=>{let n=0;assert.equal(await consultarCNC(cre
 test('bloqueia sem rota ou id',async()=>{assert.equal(await consultarCNC(cred,id,{}),'ROTA_NAO_CONFIRMADA');assert.equal(await consultarCNC(cred,'',spec),'NAO_CONSULTADO')});
 test('bloqueia base externa',async()=>assert.equal(await consultarCNC(cred,id,{...spec,servers:[{url:'https://evil.example/cnc/consulta'}]}),'BASE_DIVERGENTE'));
 test('interrompe em proibicao',async()=>{let n=0;assert.equal(await consultarCNC(cred,id,spec,async()=>{n++;return {status:403}}),'HTTP_403');assert.equal(n,1)});
+import {resolverBase,classificarRetorno} from './cnc.mjs';
+test('base relativa documentada',()=>assert.equal(resolverBase([{url:'../../'}],'/cnc/consulta/swagger/v1/swagger.json'),'/cnc/consulta'));
+test('base raiz declarada',async()=>{assert.equal(await consultarCNC(cred,id,{...spec,servers:[{url:'/'}]},async(c,p)=>{assert.ok(p.startsWith('/cad?'));assert.ok(safePath(p));return {status:404}}),'HTTP_404_HTTP_404')});
+test('retorno sanitizado',()=>assert.deepEqual(classificarRetorno({type:'application/json',json:{codigo:'E0041',descricao:'12345678901234'},body:'secret'}),{tipo:'application/json',json:true,codigos:['E0041'],corpo:'PRESENTE'}));

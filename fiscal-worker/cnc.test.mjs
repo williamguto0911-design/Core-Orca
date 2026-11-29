@@ -8,3 +8,7 @@ import {resolverBase,classificarRetorno} from './cnc.mjs';
 test('base relativa documentada',()=>assert.equal(resolverBase([{url:'../../'}],'/cnc/consulta/swagger/v1/swagger.json'),'/cnc/consulta'));
 test('base raiz declarada',async()=>{assert.equal(await consultarCNC(cred,id,{...spec,servers:[{url:'/'}]},async(c,p)=>{assert.ok(p.startsWith('/cad?'));assert.ok(safePath(p));return {status:404}}),'HTTP_404_HTTP_404')});
 test('retorno sanitizado',()=>assert.deepEqual(classificarRetorno({type:'application/json',json:{codigo:'E0041',descricao:'12345678901234'},body:'secret'}),{tipo:'application/json',json:true,codigos:['E0041'],corpo:'PRESENTE'}));
+import {classificar404} from './cnc.mjs';
+test('sem servers testa raiz apenas depois de dois 404',async()=>{const paths=[];assert.equal(await consultarCNC(cred,id,spec,async(c,p)=>{paths.push(p.split('?')[0]);return {status:p.startsWith('/cad?')?200:404}}),'HTTP_404_HTTP_404_HTTP_200_HTTP_200');assert.deepEqual(paths,['/cnc/consulta/cad','/cnc/consulta/cad','/cad','/cad'])});
+test('sem fallback quando acesso proibido',async()=>{let n=0;await consultarCNC(cred,id,spec,async()=>{n++;return {status:403}});assert.equal(n,1)});
+test('404 html nao comprova cadastro ausente',()=>assert.equal(classificar404({status:404,type:'text/html'}),'HTML_404_INCONCLUSIVO'));

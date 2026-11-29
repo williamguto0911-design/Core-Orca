@@ -40,3 +40,5 @@ export function autorizacaoRecebida(result){return result.status>=200&&result.st
 
 export async function consultar(id,credentials){if(!/^DPS\d{42}$/.test(id))throw Error('ID');const path='/dps/'+id.slice(3);const h=await call('HEAD',path,credentials);const g=await call('GET',path,credentials);console.log('SEFIN_HEAD_HTTP: '+h.status);console.log('SEFIN_GET_HTTP: '+g.status);codes(g.json);return classificar(h,g);}
 export function classificar(h,g){if(h.status===200&&g.status===200&&ambiente(g.json)==='RESTRITO'&&/^\d{50}$/.test(g.json?.chaveAcesso??''))return {status:'localizada',chave:g.json.chaveAcesso};if(consultaLiberada(h,g))return {status:'nao_localizada'};return {status:'indeterminada'};}
+
+export async function recuperar(chave,credentials){if(!/^\d{50}$/.test(chave))throw Error('CHAVE');const r=await call('GET','/nfse/'+chave,credentials);if(!autorizacaoRecebida(r)||r.json.chaveAcesso!==chave)throw Error('RETORNO');return gunzipSync(Buffer.from(r.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT}).toString('utf8');}

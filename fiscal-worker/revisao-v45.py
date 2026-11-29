@@ -30,7 +30,8 @@ try:
  regime=y.findtext(ns+'prest/'+ns+'regTrib/'+ns+'opSimpNac')
  print('C14N_CONTEXTO: '+('OK' if context else 'DIVERGENCIA'))
  print('C14N_ISOLADO: '+('OK' if isolated else 'DIVERGENCIA'))
- print('CODIGO_TESTE_010301: '+('SIM' if code=='010301' else 'NAO'))
+ assert code is not None and len(code)==6 and code.isascii() and code.isdigit()
+ print('CODIGO_TRIBUTARIO: '+code)
  print('REGIME_MEI: '+('SIM' if regime=='2' else 'NAO'))
  # Fail closed for any unexplained digest discrepancy. Original XML is verified by xmlsec1 before this step.
  assert profile and isolated and (context or artifact)

@@ -25,3 +25,7 @@ test('referencias externas bloqueadas e texto limitado',()=>{assert.equal(esquem
 import {compararResposta} from './cnc.mjs';
 test('compara campos documentados sem revelar valores ou chaves desconhecidas',()=>{const spec={paths:{'/cad':{get:{responses:{404:{content:{'application/json':{schema:{type:'object',properties:{detail:{type:'string'},status:{type:'integer'}}}}}}}}}}};const r=compararResposta({detail:'12345678901234',secret:'x'},spec,404);assert.deepEqual(r,{camposDocumentados:2,camposPresentes:['detail'],camposDesconhecidos:1,objetoVazio:false});assert.ok(!JSON.stringify(r).includes('secret'));});
 test('identifica resposta vazia',()=>assert.equal(compararResposta({}, {},404).objetoVazio,true));
+import {processamentoCNC} from './cnc.mjs';
+test('processamento ignora caixa e protege dados',()=>{const r=processamentoCNC({tipoAmbiente:2,STATUSPROCESSAMENTO:1,Erros:[{Codigo:'E0041',Descricao:'12345678901234'}],loteConsultaCNC:[{cnpj:'12345678901234'}]});assert.equal(r.tipoAmbiente,2);assert.equal(r.erros,1);assert.equal(r.registros,1);assert.ok(!JSON.stringify(r).includes('123456'));});
+test('campos ausentes nao equivalem a zero',()=>{const r=processamentoCNC({});assert.equal(r.erros,null);assert.equal(r.objetoVazio,true);});
+test('comparacao ignora caixa',()=>{const s={paths:{'/cad':{get:{responses:{404:{content:{'application/json':{schema:{properties:{Erros:{type:'array'}}}}}}}}}}};assert.deepEqual(compararResposta({erros:[]},s,404).camposPresentes,['Erros']);});

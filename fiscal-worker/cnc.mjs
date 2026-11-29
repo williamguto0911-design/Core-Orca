@@ -9,7 +9,7 @@ export async function consultarCNC(credentials,id,spec,call=probe,specPath="/cnc
  console.log('DIAG_CNC_BASE: '+(base??'DIVERGENTE'));
  if(base===null)return 'BASE_DIVERGENTE';
  const statuses=[];
- const bases=[base,''].filter((v,i,a)=>a.indexOf(v)===i);
+ const bases=[base];
  console.log('DIAG_CNC_BASES: '+JSON.stringify(bases.map(b=>b+'/cad')));
  console.log('DIAG_CNC_BASE_ORIGEM: '+(servers?.length?'DECLARADA':'AUSENTE'));
  for(const candidate of bases){
@@ -50,5 +50,8 @@ export function estruturaJSON(j){
  const known=new Set(['status','statusCode','title','detail','type','message','mensagem','descricao','error','erro','errors','erros','codigo','code','codigoErro','data','dados','result','resultado','traceId']);
  const fields=new Set(), terms=new Set();let nodes=0;
  function walk(o,d=0){if(!o||typeof o!=='object'||d>5||++nodes>1000)return;for(const [k,v] of Object.entries(o)){if(known.has(k))fields.add(k);if(typeof v==='object')walk(v,d+1);else if(typeof v==='string'&&known.has(k)){for(const [label,re] of [['ROTA',/rota|route|endpoint/i],['CADASTRO',/cadastro|contribuinte|taxpayer/i],['NAO_LOCALIZADO',/não encontr|nao encontr|not found|não localiz/i],['PERMISSAO',/permiss|forbidden|autoriz/i],['MUNICIPIO',/munic[ií]pio/i]])if(re.test(v))terms.add(label);}}}
- walk(j);return {tipo:Array.isArray(j)?'ARRAY':typeof j,campos:[...fields].sort(),termos:[...terms].sort()};
+ walk(j);return {tipo:Array.isArray(j)?'ARRAY':typeof j,campos:[...fields].sort(),termos:[...terms].sort(),chavesRaiz:Object.keys(j).length,listaVazia:Array.isArray(j)&&j.length===0};
 }
+
+// Metadata only: no examples, defaults, descriptions or arbitrary response values.
+export function contratoCNC(spec){const op=spec?.paths?.['/cad']?.get;if(!op)return null;const params=(op.parameters||[]).filter(p=>['codMunicipio','inscricaoFederal','indicadorMunicipal'].includes(p.name)).map(p=>{const s=p.schema||{};return {nome:p.name,obrigatorio:p.required===true,tipo:['string','integer','boolean'].includes(s.type)?s.type:'OUTRO',enumQuantidade:Array.isArray(s.enum)?s.enum.length:0,temDefault:Object.hasOwn(s,'default'),temPattern:typeof s.pattern==='string',minLength:Number.isInteger(s.minLength)?s.minLength:null,maxLength:Number.isInteger(s.maxLength)?s.maxLength:null};});return {parametros:params,respostas:Object.entries(op.responses||{}).filter(([k])=>/^(?:[1-5][0-9]{2}|default)$/.test(k)).map(([status,r])=>({status,conteudo:Object.keys(r.content||{}).filter(k=>['application/json','application/problem+json','text/plain'].includes(k)),referencia:typeof r.$ref==='string',esquema:Object.values(r.content||{}).some(v=>!!v.schema)}))};}

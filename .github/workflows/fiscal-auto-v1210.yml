@@ -1,0 +1,44 @@
+name: Fiscal - Processamento automatico restrito
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: fiscal-homolog
+  cancel-in-progress: false
+jobs:
+  homolog:
+    runs-on: ubuntu-22.04
+    environment: fiscal-diagnostico
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv openssl xmlsec1
+          python3 -m venv .fiscal-venv
+          .fiscal-venv/bin/python -m pip install --only-binary=:all: lxml==6.2.0 xmlsec==1.3.18 cryptography==50.0.2 cffi==2.1.1 pycparser==3.11 typing-extensions==4.16.0
+          .fiscal-venv/bin/python -c "import lxml.etree, xmlsec, cryptography; print(xmlsec.__version__)"
+      - name: Processar fila e verificacoes
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CORE_ORCA_HOMOLOG_TOKEN: ${{ secrets.CORE_ORCA_HOMOLOG_TOKEN }}
+          FISCAL_RECUPERAR: 'NAO'
+          FISCAL_ENVIAR: 'NAO'
+        run: |
+          set -e
+          node fiscal-worker/homolog-fila.mjs
+          node fiscal-worker/homolog-preflight.mjs
+          node fiscal-worker/homolog-consulta.mjs
+      - name: Processar somente autorizacoes explicitas vencidas
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CORE_ORCA_HOMOLOG_TOKEN: ${{ secrets.CORE_ORCA_HOMOLOG_TOKEN }}
+          FISCAL_RECUPERAR: 'NAO'
+          FISCAL_ENVIAR: 'SIM'
+        run: node fiscal-worker/homolog-envio.mjs

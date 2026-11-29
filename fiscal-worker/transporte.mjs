@@ -3,7 +3,7 @@ import {connect} from 'node:http2';
 import {lookup} from 'node:dns/promises';
 export const HOST='adn.producaorestrita.nfse.gov.br';
 const allowed=/^\/(?:parametrizacao|parametros_municipais|cnc)(?:\/[A-Za-z0-9_.-]+)*\/?$/;
-export function safePath(p){return typeof p==='string'&&(allowed.test(p)||/^\/cnc\/consulta\/cad\?inscricaoFederal=\d{14}(?:&codMunicipio=4202008)?$/.test(p))&&!p.split('/').some(x=>x==='..'||x==='.')&&p.length<240;}
+export function safePath(p){return typeof p==='string'&&(allowed.test(p)||/^\/(?:cnc\/(?:consulta\/)?)?cad\?inscricaoFederal=\d{14}(?:&codMunicipio=4202008)?$/.test(p))&&!p.split('/').some(x=>x==='..'||x==='.')&&p.length<240;}
 export function errorCode(e){const c=e?.code||e?.message;return typeof c==='string'&&/^[A-Z][A-Z0-9_]{1,70}$/.test(c)?c:'ERRO_NAO_CLASSIFICADO';}
 export function metadata(headers){const type=String(headers['content-type']||'').split(';')[0].toLowerCase();let redirect='AUSENTE';if(headers.location){try{const u=new URL(headers.location,'https://'+HOST);redirect=u.origin==='https://'+HOST&&!u.username&&!u.password?'MESMO_HOST_NAO_SEGUIDO':'EXTERNO_BLOQUEADO';}catch{redirect='INVALIDO';}}return {type:/^(application|text)\/[a-z0-9.+-]{1,60}$/.test(type)?type:'OUTRO',redirect};}
 export async function dnsCheck(){try{const r=await lookup(HOST,{all:true});return r.length?'OK':'VAZIO';}catch(e){return errorCode(e);}}

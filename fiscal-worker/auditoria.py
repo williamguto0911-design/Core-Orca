@@ -9,7 +9,10 @@ def audit(xml, cert):
  info=root.find('n:infDPS',ns)
  def val(path): return info.findtext(path, namespaces=ns) or ''
  for name,path,pattern in [('MUNICIPIO','n:cLocEmi',r'\d{7}'),('TPEMIT','n:tpEmit',r'[123]'),('OPSIMPNAC','n:prest/n:regTrib/n:opSimpNac',r'[123]'),('REGAPTRIBSN','n:prest/n:regTrib/n:regApTribSN',r'[123]'),('REGESPTRIB','n:prest/n:regTrib/n:regEspTrib',r'\d{1,2}'),('DHEMI','n:dhEmi',r'\d{4}-\d{2}-\d{2}T[0-9:+Z-]{8,20}'),('DCOMPET','n:dCompet',r'\d{4}-\d{2}-\d{2}')]:
-  v=val(path); print('AUDIT_'+name+': '+(v if re.fullmatch(pattern,v) else 'AUSENTE_OU_INVALIDO'))
+  v=val(path);
+  if name=='REGAPTRIBSN' and not v and val('n:prest/n:regTrib/n:opSimpNac')=='2':
+   print('AUDIT_REGAPTRIBSN: AUSENTE_MEI'); continue
+  print('AUDIT_'+name+': '+(v if re.fullmatch(pattern,v) else 'AUSENTE_OU_INVALIDO'))
  cnpj=val('n:prest/n:CNPJ'); ident=info.get('Id',''); ok=bool(re.fullmatch(r'\d{14}',cnpj) and ident.startswith('DPS42020082'+cnpj))
  print('AUDIT_CNPJ_ID: '+('OK' if ok else 'FALHA'))
  if not ok: return False

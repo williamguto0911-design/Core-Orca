@@ -1,3 +1,4 @@
+from datetime import datetime, timezone, timedelta
 import sys, pathlib, re, subprocess, resource, shutil, hashlib, base64, hmac
 from lxml import etree as E
 resource.setrlimit(resource.RLIMIT_CORE,(0,0))
@@ -71,6 +72,10 @@ try:
  stage='XML_ADEQUACAO'
  # Restricted environment only: regular DPS issued by the provider.
  if info.findtext(q('tpEmit'))!='1': raise ValueError('EMITENTE')
+ agora=datetime.now(timezone(timedelta(hours=-3)))
+ emissao=info.find(q('dhEmi'))
+ if emissao is None: raise ValueError('DATA_EMISSAO')
+ emissao.text=agora.isoformat(timespec='seconds')
  serie=info.find(q('serie')); loc=info.find(q('cLocEmi')); num=info.findtext(q('nDPS'),'')
  if serie is None or loc is None or not re.fullmatch(r'[1-9][0-9]{0,14}',num): raise ValueError('CAMPOS')
  if not re.fullmatch(r'[0-9]{1,4}|[0-8][0-9]{4}',serie.text or ''):

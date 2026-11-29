@@ -36,6 +36,12 @@ function consultaNegativa(head,get){
 }
 export function consultaLiberada(head,get){return consultaNegativa(head,get)&&(get.json?.tipoAmbiente===0||['RESTRITO','AUSENTE'].includes(ambiente(get.json)));}
 export function autorizacaoRecebida(result){return result.status>=200&&result.status<300&&ambiente(result.json)==='RESTRITO'&&/^\d{50}$/.test(result.json?.chaveAcesso??'')&&typeof result.json?.nfseXmlGZipB64==='string';}
+// Only fixed vocabulary is emitted; arbitrary server text and identifiers are masked.
+export function descricaoSegura(msg){
+ if(typeof msg!=='string')return 'AUSENTE';
+ const allowed=new Set('o a os as um uma de do da dos das em no na nos nas ao aos para por pelo pela e ou que se com sem nao deve devera pode ser estar esta esta cadastrado cadastrada cadastro nacional contribuinte contribuintes municipio municipal municipios emitente emissor prestador servico servicos cnpj cpf mei microempreendedor individual inscricao federal informado informada correspondente pertence pertencente localizado localizada encontrado encontrada existe existente habilitado habilitada autorizado autorizada ativo ativa optante simples regime tributario diferente divergente invalido invalida obrigatorio obrigatoria permitido permitida somente ambiente homologacao producao restrita dps nfse codigo possui possuir consta constar vinculado vinculada vinculo estabelecimento domicilio fiscal situacao regular irregular data competencia emissao identificado identificada identificacao igual incorreto incorreta nao consta'.split(' '));
+ return msg.slice(0,500).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+|[0-9]+|[^\s]/g)?.map(t=>allowed.has(t)?t:'[omitido]').join(' ')||'VAZIA';
+}
 export async function transmitir({xml,id,credentials}){
  if(!/^DPS\d{42}$/.test(id))throw Error('ID');
  if(!/<tpAmb>2<\/tpAmb>/.test(xml.toString('utf8')))throw Error('AMBIENTE');
@@ -68,7 +74,7 @@ export async function transmitir({xml,id,credentials}){
   const c=e?.Codigo??e?.codigo; if(c!=='E0041')continue;
   const msg=e?.Descricao??e?.descricao??e?.Mensagem??e?.mensagem;
   console.log('SEFIN_E0041_DESCRICAO_PRESENTE: '+(typeof msg==='string'&&msg.length?'SIM':'NAO'));
-  if(typeof msg==='string'){const safe=msg.replace(/[\p{N}]/gu,'*').replace(/[\r\n\t]/g,' ').replace(/[<>]/g,'').slice(0,500); /* Do not log arbitrary server text: only fixed rule vocabulary. */ console.log('SEFIN_E0041_DESCRICAO_TAMANHO: '+safe.length);const n=msg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); for(const word of ['municipio','emitente','cnpj','mei','cadastro','assinatura','certificado'])if(n.includes(word))console.log('SEFIN_E0041_TERMO: '+word.toUpperCase());}
+  if(typeof msg==='string'){console.log('SEFIN_E0041_DESCRICAO_SEGURA: '+descricaoSegura(msg));const safe=msg.replace(/[\p{N}]/gu,'*').replace(/[\r\n\t]/g,' ').replace(/[<>]/g,'').slice(0,500); /* Do not log arbitrary server text: only fixed rule vocabulary. */ console.log('SEFIN_E0041_DESCRICAO_TAMANHO: '+safe.length);const n=msg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); for(const word of ['municipio','emitente','cnpj','mei','cadastro','assinatura','certificado'])if(n.includes(word))console.log('SEFIN_E0041_TERMO: '+word.toUpperCase());}
  }
  if(autorizacaoRecebida(result)){
   const nfse=gunzipSync(Buffer.from(result.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT});if(!nfse.length)throw Error('RETORNO');console.log('SEFIN_AUTORIZACAO: RETORNO_RECEBIDO');return;

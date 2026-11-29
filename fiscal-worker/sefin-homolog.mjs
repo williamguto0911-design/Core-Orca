@@ -41,6 +41,8 @@ export async function transmitir({xml,id,credentials}){
  if(!/<tpAmb>2<\/tpAmb>/.test(xml.toString('utf8')))throw Error('AMBIENTE');
  const raw=xml.toString('utf8');
  if(!raw.includes('Id="'+id+'"'))throw Error('ID_XML');
+ if(id.slice(3,10)!=='4202008'||!/<cLocEmi>4202008<\/cLocEmi>/.test(raw))throw Error('MUNICIPIO');
+ console.log('SEFIN_MUNICIPIO_EMISSOR: 4202008');
  console.log('SEFIN_ID_XML: OK');
  console.log('SEFIN_ID_TAMANHO: '+id.length);
  console.log('SEFIN_ID_COMPONENTES: 7/1/14/5/15');
@@ -62,6 +64,12 @@ export async function transmitir({xml,id,credentials}){
  console.log('SEFIN_ETAPA: POST');
  let result;try{result=await call('POST','/nfse',credentials,JSON.stringify({dpsXmlGZipB64:zipped.toString('base64')}));}catch{console.log('SEFIN_ENVIO: RESULTADO_INDETERMINADO_CONSULTAR_ANTES_DE_REPETIR');throw Error('POST');}
  console.log('SEFIN_POST_HTTP: '+result.status);codes(result.json);diagnostico(result.json);
+ for(const e of [result.json?.erro,result.json?.Erro,...(Array.isArray(result.json?.erros)?result.json.erros:[])]){
+  const c=e?.Codigo??e?.codigo; if(c!=='E0041')continue;
+  const msg=e?.Descricao??e?.descricao??e?.Mensagem??e?.mensagem;
+  console.log('SEFIN_E0041_DESCRICAO_PRESENTE: '+(typeof msg==='string'&&msg.length?'SIM':'NAO'));
+  if(typeof msg==='string'){const n=msg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); for(const word of ['municipio','emitente','cnpj','mei','cadastro','assinatura','certificado'])if(n.includes(word))console.log('SEFIN_E0041_TERMO: '+word.toUpperCase());}
+ }
  if(autorizacaoRecebida(result)){
   const nfse=gunzipSync(Buffer.from(result.json.nfseXmlGZipB64,'base64'),{maxOutputLength:LIMIT});if(!nfse.length)throw Error('RETORNO');console.log('SEFIN_AUTORIZACAO: RETORNO_RECEBIDO');return;
  }

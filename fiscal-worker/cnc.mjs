@@ -18,7 +18,7 @@ export async function consultarCNC(credentials,id,spec,call=probe,specPath="/cnc
  for(const municipal of [false,true]){
   try{const r=await call(credentials,candidate+'/cad?inscricaoFederal='+id.slice(11,25)+(municipal?'&codMunicipio=4202008':''),'h1');
    const status=Number.isInteger(r.status)&&r.status>=100&&r.status<=599?r.status:0;statuses.push(status);
-   console.log('DIAG_CNC_RETORNO: '+JSON.stringify(classificarRetorno(r)));
+   console.log('DIAG_CNC_RETORNO: '+JSON.stringify(classificarRetorno(r,spec)));
    console.log('DIAG_CNC_CLASSIFICACAO: '+classificar404(r));
    console.log('DIAG_CNC_'+(municipal?'MUNICIPIO':'FEDERAL')+': HTTP_'+status);
    if(status===200){const codes=new Set();let nodes=0;function walk(o,d=0){if(!o||typeof o!=='object'||d>8||++nodes>10000)return;for(const [k,v] of Object.entries(o)){if(/^(codMunicipio|codigoMunicipio|cLocEmi)$/i.test(k)&&/^\d{7}$/.test(String(v)))codes.add(String(v));else if(typeof v==='object')walk(v,d+1);}}walk(r.json);console.log('DIAG_CNC_MUNICIPIOS: '+(codes.size?[...codes].slice(0,20).join(','):'NAO_IDENTIFICADOS'));console.log('DIAG_CNC_JSON: '+(r.json?'SIM':'NAO'));}
@@ -37,10 +37,10 @@ export function resolverBase(servers,specPath){
  for(const s of servers){try{const u=new URL(s.url,origin+specPath);const p=u.pathname.replace(/\/$/,'');if(u.origin===origin&&!u.username&&!u.password&&!u.search&&!u.hash&&['','/cnc','/cnc/consulta'].includes(p))return p;}catch{}}
  return null;
 }
-export function classificarRetorno(r){
+export function classificarRetorno(r,spec){
  const j=r.json;const codes=new Set();let n=0;
  function walk(o,d=0){if(!o||typeof o!=='object'||d>5||++n>1000)return;for(const [k,v] of Object.entries(o)){if(/^(codigo|code|codigoErro)$/i.test(k)&&typeof v==='string'&&/^E[0-9]{3,6}$/.test(v))codes.add(v);else if(typeof v==='object')walk(v,d+1);}}
- walk(j);return {tipo:['application/json','application/problem+json','text/html','text/plain'].includes(r.type)?r.type:'OUTRO',json:!!j,codigos:[...codes].slice(0,10),corpo:r.body?'PRESENTE':'VAZIO',...(j?{estrutura:estruturaJSON(j)}:{})};
+ walk(j);return {tipo:['application/json','application/problem+json','text/html','text/plain'].includes(r.type)?r.type:'OUTRO',json:!!j,codigos:[...codes].slice(0,10),corpo:r.body?'PRESENTE':'VAZIO',...(j?{estrutura:estruturaJSON(j),...(spec?{contratoComparacao:compararResposta(j,spec,r.status)}:{})}:{})};
 }
 
 export function classificar404(r){if(r.status!==404)return 'HTTP_'+r.status;const m=classificarRetorno(r);return m.codigos.length?'ERRO_API_COM_CODIGO':m.json?'JSON_SEM_CODIGO':m.tipo==='text/html'?'HTML_404_INCONCLUSIVO':'404_INCONCLUSIVO';}
@@ -58,4 +58,7 @@ export function contratoCNC(spec){const op=spec?.paths?.['/cad']?.get;if(!op)ret
 
 // Public contract text only; never use taxpayer response data here.
 export function descricaoContrato(v){return typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(/\d{11,}/g,'[OCULTO]').replace(/`/g,"'").slice(0,500):null;}
-export function esquemaContrato(s,spec){let ref=false;const seen=new Set();while(s?.$ref){const r=s.$ref;if(typeof r!=='string'||!r.startsWith('#/components/schemas/')||seen.has(r)||seen.size>=8)return {tipo:'REFERENCIA_NAO_RESOLVIDA',referencia:true};seen.add(r);ref=true;s=spec?.components?.schemas?.[r.slice(21)];}return {tipo:['object','array','string','integer','number','boolean'].includes(s?.type)?s.type:'NAO_DECLARADO',referencia:ref,quantidadeCampos:Object.keys(s?.properties||{}).length,descricao:descricaoContrato(s?.description),tipoItens:['object','array','string','integer','number','boolean'].includes(s?.items?.type)?s.items.type:null};}
+export function esquemaContrato(s,spec){let ref=false;const seen=new Set();while(s?.$ref){const r=s.$ref;if(typeof r!=='string'||!r.startsWith('#/components/schemas/')||seen.has(r)||seen.size>=8)return {tipo:'REFERENCIA_NAO_RESOLVIDA',referencia:true};seen.add(r);ref=true;s=spec?.components?.schemas?.[r.slice(21)];}return {tipo:['object','array','string','integer','number','boolean'].includes(s?.type)?s.type:'NAO_DECLARADO',referencia:ref,quantidadeCampos:Object.keys(s?.properties||{}).length,campos:Object.entries(s?.properties||{}).filter(([k])=>/^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(k)).slice(0,100).map(([nome,v])=>({nome,tipo:["object","array","string","integer","number","boolean"].includes(v?.type)?v.type:"NAO_DECLARADO",descricao:descricaoContrato(v?.description)})),descricao:descricaoContrato(s?.description),tipoItens:['object','array','string','integer','number','boolean'].includes(s?.items?.type)?s.items.type:null};}
+
+// Compare only public schema names; never output unknown response keys or values.
+export function compararResposta(j,spec,status){const schema=contratoCNC(spec)?.respostas.find(r=>r.status===String(status))?.tiposResposta.find(r=>r.media==='application/json');const keys=Object.keys(j);const known=(schema?.campos||[]).map(c=>c.nome);return {camposDocumentados:known.length,camposPresentes:known.filter(k=>Object.hasOwn(j,k)),camposDesconhecidos:keys.filter(k=>!known.includes(k)).length,objetoVazio:!Array.isArray(j)&&typeof j==='object'&&keys.length===0};}

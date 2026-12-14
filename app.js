@@ -217,7 +217,14 @@ async function loadOrdens(){const {data,error}=await sb.from("ordens_servico").s
 async function loadAgenda(){const {data,error}=await sb.from("agenda").select("*,clientes(nome),ordens_servico(numero)").order("inicio",{ascending:true});if(error){agenda=[];return}agenda=data||[]}
 async function loadFinanceiro(){const {data,error}=await sb.from("financeiro").select("*,clientes(nome),ordens_servico(numero)").order("vencimento",{ascending:true});if(error){financeiro=[];return}financeiro=data||[]}
 async function loadTecnicos(){const {data,error}=await sb.from("tecnicos").select("*").order("nome");if(error){tecnicos=[];return}tecnicos=data||[]}
-async function loadEmpresa(){const {data,error}=await sb.from("empresa_config").select("*").limit(1).maybeSingle();if(error){empresa=null;return}empresa=data||null}
+function currentEmpresaId(){return currentUserProfile?.empresa_id||null}
+async function loadEmpresa(){
+ const empresaId=currentEmpresaId();
+ if(!empresaId){empresa=null;return}
+ const {data,error}=await sb.from("empresa_config").select("*").eq("empresa_id",empresaId).maybeSingle();
+ if(error){console.error("Configuração da empresa:",error);empresa=null;return}
+ empresa=data||null;
+}
 
 async function loadCurrentProfile(user){
  // V034: usa a estrutura real de empresa_usuarios (auth_user_id / tipo).
@@ -1096,10 +1103,28 @@ function renderEmpresa(){
  $("emp-nome").value=e.nome_fantasia||"";$("emp-razao").value=e.razao_social||"";$("emp-cnpj").value=e.cnpj||"";$("emp-telefone").value=e.telefone||"";$("emp-email").value=e.email||"";$("emp-cep").value=e.cep||"";$("emp-endereco").value=e.endereco||"";$("emp-cidade").value=e.cidade||"";$("emp-uf").value=e.uf||"";$("emp-rodape").value=e.rodape_documentos||"";
 }
 async function saveEmpresa(e){
- e.preventDefault();const obj={nome_fantasia:$("emp-nome").value.trim(),razao_social:$("emp-razao").value.trim(),cnpj:$("emp-cnpj").value.trim(),telefone:$("emp-telefone").value.trim(),email:$("emp-email").value.trim(),cep:$("emp-cep").value.trim(),endereco:$("emp-endereco").value.trim(),cidade:$("emp-cidade").value.trim(),uf:$("emp-uf").value.trim().toUpperCase(),rodape_documentos:$("emp-rodape").value.trim()};
- const logo=$("emp-logo")?.files?.[0];if(logo){const ext=(logo.name.split(".").pop()||"png").toLowerCase(),path=`empresa/logo.${ext}`;const up=await sb.storage.from("empresa-assets").upload(path,logo,{upsert:true,contentType:logo.type});if(up.error)return toast("Logo: "+up.error.message);const {data:u}=sb.storage.from("empresa-assets").getPublicUrl(path);obj.logo_url=u.publicUrl}
- let r;if(empresa?.id)r=await sb.from("empresa_config").update(obj).eq("id",empresa.id);else r=await sb.from("empresa_config").insert(obj);
- if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Configurações salvas");
+ e.preventDefault();
+ const empresaId=currentEmpresaId();
+ if(!empresaId)return toast("Não foi possível identificar a empresa vinculada ao usuário. Faça login novamente.");
+ const obj={empresa_id:empresaId,nome_fantasia:$("emp-nome").value.trim(),razao_social:$("emp-razao").value.trim(),cnpj:$("emp-cnpj").value.trim(),telefone:$("emp-telefone").value.trim(),email:$("emp-email").value.trim(),cep:$("emp-cep").value.trim(),endereco:$("emp-endereco").value.trim(),cidade:$("emp-cidade").value.trim(),uf:$("emp-uf").value.trim().toUpperCase(),rodape_documentos:$("emp-rodape").value.trim()};
+ const logo=$("emp-logo")?.files?.[0];
+ if(logo){
+  const mimeExt={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
+  const ext=mimeExt[logo.type];
+  if(!ext)return toast("Formato de logo inválido. Utilize PNG, JPG ou WEBP.");
+  if(logo.size>5*1024*1024)return toast("O logo deve ter no máximo 5 MB.");
+  const uuid=crypto.randomUUID();
+  const path=`${empresaId}/logo/${uuid}.${ext}`;
+  const up=await sb.storage.from("empresa-assets").upload(path,logo,{upsert:false,contentType:logo.type});
+  if(up.error)return toast("Logo: "+up.error.message);
+  const {data:u}=sb.storage.from("empresa-assets").getPublicUrl(path);
+  obj.logo_url=u.publicUrl;
+ }
+ let r;
+ if(empresa?.id)r=await sb.from("empresa_config").update(obj).eq("id",empresa.id).eq("empresa_id",empresaId);
+ else r=await sb.from("empresa_config").insert(obj);
+ if(r.error)return toast(r.error.message);
+ await loadEmpresa();renderEmpresa();toast("Configurações salvas");
 }
 async function addOSTimeline(osId,tipo,descricao){
  const {error}=await sb.from("os_historico").insert({ordem_servico_id:osId,tipo,descricao});if(error)console.warn(error.message);
@@ -1111,11 +1136,18 @@ function companyHeader(){
 
 async function uploadOSPhoto(osId,file,tipo){
  if(!file)return;
- const ext=(file.name.split(".").pop()||"jpg").toLowerCase(), path=`${osId}/${crypto.randomUUID()}.${ext}`;
- const up=await sb.storage.from("os-fotos").upload(path,file,{contentType:file.type||"image/jpeg"});
+ const empresaId=currentEmpresaId();
+ if(!empresaId)return toast("Não foi possível identificar a empresa do usuário.");
+ const os=ordens.find(x=>x.id===osId);
+ if(!os||os.empresa_id!==empresaId)return toast("Ordem de serviço não pertence à empresa atual.");
+ const mimeExt={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+ const ext=mimeExt[file.type];
+ if(!ext)return toast("Formato inválido. Utilize JPG, PNG ou WEBP.");
+ const path=`${empresaId}/${osId}/${crypto.randomUUID()}.${ext}`;
+ const up=await sb.storage.from("os-fotos").upload(path,file,{upsert:false,contentType:file.type});
  if(up.error)return toast("Foto: "+up.error.message);
- const {error}=await sb.from("os_fotos").insert({ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
- if(error)return toast(error.message);
+ const {error}=await sb.from("os_fotos").insert({empresa_id:empresaId,ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
+ if(error){await sb.storage.from("os-fotos").remove([path]);return toast(error.message)}
  await addOSTimeline(osId,"foto","Foto adicionada à OS.");toast("Foto enviada");await viewOS(osId);
 }
 async function deleteOSPhoto(id,path,osId){
@@ -2042,4 +2074,4 @@ setTimeout(()=>{const binds={
  Object.entries(binds).forEach(([id,fn])=>{const el=$(id);if(el)el.onclick=e=>{e.preventDefault();fn()}});renderUnifilar();
 },50);
 
- document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab)};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(!can("configuracoes","write"))return toast("Sem permissão.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id):await sb.from("empresa_config").insert({...obj,empresa_id:currentUserProfile.empresa_id});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});
+ document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab)};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(!can("configuracoes","write"))return toast("Sem permissão.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const empresaId=currentEmpresaId();if(!empresaId)return toast("Empresa não identificada.");const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id).eq("empresa_id",empresaId):await sb.from("empresa_config").insert({...obj,empresa_id:empresaId});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});

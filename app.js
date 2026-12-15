@@ -9,6 +9,8 @@ let clientes=[], materiais=[], servicos=[], orcamentos=[], ordens=[], agenda=[],
 let editorItens=[];
 let listaMaterialItens=[];
 let singleSessionClaimed=false;
+let pendingTakeoverSession=null;
+let singleSessionMonitorTimer=null;
 let companyModules={};
 let unifilarDoc={id:null,nome:"Novo esquema",vinculo_tipo:"",vinculo_id:null,elementos:[],conexoes:[],materiais:[]};
 let unifilarSelected=null,unifilarConnectFrom=null;
@@ -34,6 +36,8 @@ async function claimSingleSession(user){
  return {ok:true};
 }
 async function releaseSingleSession(){
+ if(singleSessionMonitorTimer)clearInterval(singleSessionMonitorTimer);
+ singleSessionMonitorTimer=null;
  try{
    const userId=currentSession?.user?.id;
    if(!userId)return;
@@ -43,12 +47,61 @@ async function releaseSingleSession(){
  }catch(error){console.error("Liberação da sessão única:",error)}
  singleSessionClaimed=false;
 }
-async function blockDuplicateLogin(){
- await sb.auth.signOut({scope:"local"});
- currentSession=null;
+function showDuplicateSessionPrompt(session){
+ pendingTakeoverSession=session;
  showLogin();
  const box=$("login-error");
- if(box)box.textContent="Este usuário já está logado em outro local. Não é possível utilizar a mesma conta simultaneamente em dois locais. Encerre a sessão no outro local e tente novamente.";
+ if(!box)return;
+ box.innerHTML=`
+   <div class="duplicate-session-message">
+     Este usuário já está conectado em outro local. Você pode encerrar a sessão anterior e entrar neste dispositivo.
+   </div>
+   <button type="button" id="takeover-session-btn" class="btn primary full" style="margin-top:12px">
+     Desconectar outro local e entrar aqui
+   </button>
+   <div class="muted" style="font-size:12px;margin-top:8px">
+     A sessão do outro dispositivo será invalidada quando ele verificar novamente sua sessão.
+   </div>`;
+ $("takeover-session-btn").onclick=takeOverSessionHere;
+}
+
+async function takeOverSessionHere(){
+ const session=pendingTakeoverSession||currentSession;
+ if(!session?.user?.id)return;
+ const btn=$("takeover-session-btn");
+ if(btn){btn.disabled=true;btn.textContent="Encerrando outra sessão..."}
+ const token=getOrCreateDeviceSessionToken(session.user.id);
+ const {data,error}=await sb.rpc("core_orca_takeover_single_session_v040",{p_session_token:token});
+ if(error || data?.ok===false){
+   if(btn){btn.disabled=false;btn.textContent="Tentar novamente"}
+   const box=$("login-error");
+   if(box)box.insertAdjacentHTML("beforeend",`<div style="margin-top:8px">Não foi possível desconectar a outra sessão. ${esc(error?.message||"Tente novamente.")}</div>`);
+   return;
+ }
+ pendingTakeoverSession=null;
+ singleSessionClaimed=true;
+ currentSession=session;
+ await showApp(session);
+}
+
+async function startSingleSessionMonitor(){
+ if(singleSessionMonitorTimer)clearInterval(singleSessionMonitorTimer);
+ singleSessionMonitorTimer=setInterval(async()=>{
+   if(!currentSession?.user?.id || !singleSessionClaimed)return;
+   const token=localStorage.getItem(singleSessionStorageKey(currentSession.user.id));
+   if(!token)return;
+   const {data,error}=await sb.rpc("core_orca_validate_single_session_v040",{p_session_token:token});
+   if(error){console.warn("Não foi possível validar a sessão única:",error);return}
+   if(data===true || data?.ok===true)return;
+   clearInterval(singleSessionMonitorTimer);
+   singleSessionMonitorTimer=null;
+   singleSessionClaimed=false;
+   currentSession=null;
+   await sb.auth.signOut({scope:"local"});
+   showLogin();
+   const box=$("login-error");
+   if(box)box.textContent="Sua sessão foi encerrada porque sua conta foi conectada em outro dispositivo.";
+ },15000);
 }
 
 
@@ -70,7 +123,7 @@ async function showApp(session){
  if(!singleSessionClaimed){
    const claim=await claimSingleSession(session.user);
    if(!claim.ok){
-     if(claim.blocked)await blockDuplicateLogin();
+     if(claim.blocked){showDuplicateSessionPrompt(session);return;}
      else {
        await sb.auth.signOut({scope:"local"});
        showLogin();
@@ -80,6 +133,7 @@ async function showApp(session){
      return;
    }
  }
+ startSingleSessionMonitor();
  // V037: valida a licença da empresa antes de liberar a aplicação.
  // O administrador da plataforma não é bloqueado por licença de empresa.
  $("app").classList.add("hidden");
@@ -1558,7 +1612,7 @@ async function importCSV(file){
 
 $("login-form").onsubmit=async e=>{e.preventDefault();$("login-error").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});if(error)$("login-error").textContent="E-mail ou senha inválidos."};
 $("forgot-password-btn").onclick=async()=>{const email=$("login-email").value.trim().toLowerCase();if(!email){$("login-error").textContent="Informe seu e-mail para receber o link de redefinição.";return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("login-error").textContent=error?error.message:"Enviamos um link de redefinição para o seu e-mail."};
-$("logout-btn").onclick=async()=>{await releaseSingleSession();await sb.auth.signOut();currentSession=null;showLogin()};
+$("logout-btn").onclick=async()=>{if(singleSessionMonitorTimer)clearInterval(singleSessionMonitorTimer);singleSessionMonitorTimer=null;await releaseSingleSession();await sb.auth.signOut();currentSession=null;showLogin()};
 $("refresh-btn").onclick=refreshAll;$("modal-close").onclick=closeModal;$("modal").onclick=e=>{if(e.target===$("modal"))closeModal()};
 $("novo-cliente").onclick=()=>clienteForm();$("novo-material").onclick=()=>materialForm();$("nova-lista-material").onclick=()=>openListaMaterialForm();$("novo-servico").onclick=()=>servicoForm();$("nova-movimentacao").onclick=movementForm;
 if($("reposicao-selecionar-todos"))$("reposicao-selecionar-todos").onclick=toggleTodosReposicao;

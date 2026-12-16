@@ -1,5 +1,6 @@
-/* Core Orça V056 — Central de Cobranças vinculadas a recibos */
+/* Core Orça V060 — Banco de Dados Padrão no Administrador da Plataforma */
 let catalogoBase=[];
+let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZpaGhrdHVtdnRmZGNudGhla2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NjY5NTksImV4cCI6MjEwNTE0Mjk1OX0.F6dsoPwigniSvr6CwA8S91tr7KAH-utME0uAwr4etpo";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -9,8 +10,6 @@ let clientes=[], materiais=[], servicos=[], orcamentos=[], ordens=[], agenda=[],
 let editorItens=[];
 let listaMaterialItens=[];
 let singleSessionClaimed=false;
-let pendingTakeoverSession=null;
-let singleSessionMonitorTimer=null;
 let companyModules={};
 let unifilarDoc={id:null,nome:"Novo esquema",vinculo_tipo:"",vinculo_id:null,elementos:[],conexoes:[],materiais:[]};
 let unifilarSelected=null,unifilarConnectFrom=null;
@@ -36,8 +35,6 @@ async function claimSingleSession(user){
  return {ok:true};
 }
 async function releaseSingleSession(){
- if(singleSessionMonitorTimer)clearInterval(singleSessionMonitorTimer);
- singleSessionMonitorTimer=null;
  try{
    const userId=currentSession?.user?.id;
    if(!userId)return;
@@ -47,61 +44,12 @@ async function releaseSingleSession(){
  }catch(error){console.error("Liberação da sessão única:",error)}
  singleSessionClaimed=false;
 }
-function showDuplicateSessionPrompt(session){
- pendingTakeoverSession=session;
+async function blockDuplicateLogin(){
+ await sb.auth.signOut({scope:"local"});
+ currentSession=null;
  showLogin();
  const box=$("login-error");
- if(!box)return;
- box.innerHTML=`
-   <div class="duplicate-session-message">
-     Este usuário já está conectado em outro local. Você pode encerrar a sessão anterior e entrar neste dispositivo.
-   </div>
-   <button type="button" id="takeover-session-btn" class="btn primary full" style="margin-top:12px">
-     Desconectar outro local e entrar aqui
-   </button>
-   <div class="muted" style="font-size:12px;margin-top:8px">
-     A sessão do outro dispositivo será invalidada quando ele verificar novamente sua sessão.
-   </div>`;
- $("takeover-session-btn").onclick=takeOverSessionHere;
-}
-
-async function takeOverSessionHere(){
- const session=pendingTakeoverSession||currentSession;
- if(!session?.user?.id)return;
- const btn=$("takeover-session-btn");
- if(btn){btn.disabled=true;btn.textContent="Encerrando outra sessão..."}
- const token=getOrCreateDeviceSessionToken(session.user.id);
- const {data,error}=await sb.rpc("core_orca_takeover_single_session_v040",{p_session_token:token});
- if(error || data?.ok===false){
-   if(btn){btn.disabled=false;btn.textContent="Tentar novamente"}
-   const box=$("login-error");
-   if(box)box.insertAdjacentHTML("beforeend",`<div style="margin-top:8px">Não foi possível desconectar a outra sessão. ${esc(error?.message||"Tente novamente.")}</div>`);
-   return;
- }
- pendingTakeoverSession=null;
- singleSessionClaimed=true;
- currentSession=session;
- await showApp(session);
-}
-
-async function startSingleSessionMonitor(){
- if(singleSessionMonitorTimer)clearInterval(singleSessionMonitorTimer);
- singleSessionMonitorTimer=setInterval(async()=>{
-   if(!currentSession?.user?.id || !singleSessionClaimed)return;
-   const token=localStorage.getItem(singleSessionStorageKey(currentSession.user.id));
-   if(!token)return;
-   const {data,error}=await sb.rpc("core_orca_validate_single_session_v040",{p_session_token:token});
-   if(error){console.warn("Não foi possível validar a sessão única:",error);return}
-   if(data===true || data?.ok===true)return;
-   clearInterval(singleSessionMonitorTimer);
-   singleSessionMonitorTimer=null;
-   singleSessionClaimed=false;
-   currentSession=null;
-   await sb.auth.signOut({scope:"local"});
-   showLogin();
-   const box=$("login-error");
-   if(box)box.textContent="Sua sessão foi encerrada porque sua conta foi conectada em outro dispositivo.";
- },15000);
+ if(box)box.textContent="Este usuário já está logado em outro local. Não é possível utilizar a mesma conta simultaneamente em dois locais. Encerre a sessão no outro local e tente novamente.";
 }
 
 
@@ -123,7 +71,7 @@ async function showApp(session){
  if(!singleSessionClaimed){
    const claim=await claimSingleSession(session.user);
    if(!claim.ok){
-     if(claim.blocked){showDuplicateSessionPrompt(session);return;}
+     if(claim.blocked)await blockDuplicateLogin();
      else {
        await sb.auth.signOut({scope:"local"});
        showLogin();
@@ -133,7 +81,6 @@ async function showApp(session){
      return;
    }
  }
- startSingleSessionMonitor();
  // V037: valida a licença da empresa antes de liberar a aplicação.
  // O administrador da plataforma não é bloqueado por licença de empresa.
  $("app").classList.add("hidden");
@@ -233,6 +180,7 @@ function renderCurrent(){
  if(currentPage==="notas-fiscais")fiscalLoad();
   if(currentPage==="cargos")renderCargos();
   if(currentPage==="admin-plataforma"){renderSaasAdmin();refreshV054AdminStats()}
+  if(currentPage==="catalogo-base"){renderCatalogoBase()}
   if(currentPage==="unifilar")renderUnifilar();
   if(currentPage==="levantamento")levInit();
 }
@@ -271,14 +219,7 @@ async function loadOrdens(){const {data,error}=await sb.from("ordens_servico").s
 async function loadAgenda(){const {data,error}=await sb.from("agenda").select("*,clientes(nome),ordens_servico(numero)").order("inicio",{ascending:true});if(error){agenda=[];return}agenda=data||[]}
 async function loadFinanceiro(){const {data,error}=await sb.from("financeiro").select("*,clientes(nome),ordens_servico(numero)").order("vencimento",{ascending:true});if(error){financeiro=[];return}financeiro=data||[]}
 async function loadTecnicos(){const {data,error}=await sb.from("tecnicos").select("*").order("nome");if(error){tecnicos=[];return}tecnicos=data||[]}
-function currentEmpresaId(){return currentUserProfile?.empresa_id||null}
-async function loadEmpresa(){
- const empresaId=currentEmpresaId();
- if(!empresaId){empresa=null;return}
- const {data,error}=await sb.from("empresa_config").select("*").eq("empresa_id",empresaId).maybeSingle();
- if(error){console.error("Configuração da empresa:",error);empresa=null;return}
- empresa=data||null;
-}
+async function loadEmpresa(){const {data,error}=await sb.from("empresa_config").select("*").limit(1).maybeSingle();if(error){empresa=null;return}empresa=data||null}
 
 async function loadCurrentProfile(user){
  // V034: usa a estrutura real de empresa_usuarios (auth_user_id / tipo).
@@ -452,6 +393,7 @@ function renderDashboard(){
   renderAlerts();
 }
 function navigate(page){
+ if(page==="catalogo-base" && !currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
  if(page==="notas-fiscais" && currentUserProfile?.tipo!=="gerente")return toast("Sem permissão.");
   if(!currentUserProfile?.is_platform_admin && (!commercialModuleEnabled(commercialPageKey(page)) || !commercialModuleEnabled(({cobrancas:"financeiro","reposicao-estoque":"estoque",levantamento:"unifilar"})[page]||commercialPageKey(page))))return toast("Módulo não contratado.");
   currentPage=page;document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));$("page-"+page).classList.remove("hidden");
@@ -459,7 +401,7 @@ function navigate(page){
   refreshNavGroups();
   if(page==="notificacoes")setTimeout(()=>openNotificationSettings(),0);
   if(page==="cobrancas")loadCobrancas().then(renderCobrancas);
-  $("page-title").textContent={dashboard:"Dashboard",clientes:"Clientes",materiais:"Materiais","lista-materiais":"Lista de Materiais",servicos:"Serviços",estoque:"Estoque","reposicao-estoque":"Reposição de Estoque",orcamentos:"Orçamentos",os:"Ordens de Serviço",agenda:"Agenda",financeiro:"Financeiro",tecnicos:"Técnicos",fornecedores:"Fornecedores",compras:"Compras",relatorios:"Relatórios",recibos:"Recibos",cobrancas:"Cobranças","notas-fiscais":"Notas Fiscais",cargos:"Cargos e Permissões","admin-plataforma":"Empresas e Licenças",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",usuarios:"Usuários",configuracoes:"Configurações"}[page];
+  $("page-title").textContent={dashboard:"Dashboard",clientes:"Clientes",materiais:"Materiais","lista-materiais":"Lista de Materiais",servicos:"Serviços",estoque:"Estoque","reposicao-estoque":"Reposição de Estoque",orcamentos:"Orçamentos",os:"Ordens de Serviço",agenda:"Agenda",financeiro:"Financeiro",tecnicos:"Técnicos",fornecedores:"Fornecedores",compras:"Compras",relatorios:"Relatórios",recibos:"Recibos",cobrancas:"Cobranças","notas-fiscais":"Notas Fiscais",cargos:"Cargos e Permissões","admin-plataforma":"Empresas e Licenças","catalogo-base":"Banco de Dados Padrão",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",usuarios:"Usuários",configuracoes:"Configurações"}[page];
   renderCurrent();$("sidebar").classList.remove("open");
 }
 
@@ -1157,28 +1099,10 @@ function renderEmpresa(){
  $("emp-nome").value=e.nome_fantasia||"";$("emp-razao").value=e.razao_social||"";$("emp-cnpj").value=e.cnpj||"";$("emp-telefone").value=e.telefone||"";$("emp-email").value=e.email||"";$("emp-cep").value=e.cep||"";$("emp-endereco").value=e.endereco||"";$("emp-cidade").value=e.cidade||"";$("emp-uf").value=e.uf||"";$("emp-rodape").value=e.rodape_documentos||"";
 }
 async function saveEmpresa(e){
- e.preventDefault();
- const empresaId=currentEmpresaId();
- if(!empresaId)return toast("Não foi possível identificar a empresa vinculada ao usuário. Faça login novamente.");
- const obj={empresa_id:empresaId,nome_fantasia:$("emp-nome").value.trim(),razao_social:$("emp-razao").value.trim(),cnpj:$("emp-cnpj").value.trim(),telefone:$("emp-telefone").value.trim(),email:$("emp-email").value.trim(),cep:$("emp-cep").value.trim(),endereco:$("emp-endereco").value.trim(),cidade:$("emp-cidade").value.trim(),uf:$("emp-uf").value.trim().toUpperCase(),rodape_documentos:$("emp-rodape").value.trim()};
- const logo=$("emp-logo")?.files?.[0];
- if(logo){
-  const mimeExt={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
-  const ext=mimeExt[logo.type];
-  if(!ext)return toast("Formato de logo inválido. Utilize PNG, JPG ou WEBP.");
-  if(logo.size>5*1024*1024)return toast("O logo deve ter no máximo 5 MB.");
-  const uuid=crypto.randomUUID();
-  const path=`${empresaId}/logo/${uuid}.${ext}`;
-  const up=await sb.storage.from("empresa-assets").upload(path,logo,{upsert:false,contentType:logo.type});
-  if(up.error)return toast("Logo: "+up.error.message);
-  const {data:u}=sb.storage.from("empresa-assets").getPublicUrl(path);
-  obj.logo_url=u.publicUrl;
- }
- let r;
- if(empresa?.id)r=await sb.from("empresa_config").update(obj).eq("id",empresa.id).eq("empresa_id",empresaId);
- else r=await sb.from("empresa_config").insert(obj);
- if(r.error)return toast(r.error.message);
- await loadEmpresa();renderEmpresa();toast("Configurações salvas");
+ e.preventDefault();const obj={nome_fantasia:$("emp-nome").value.trim(),razao_social:$("emp-razao").value.trim(),cnpj:$("emp-cnpj").value.trim(),telefone:$("emp-telefone").value.trim(),email:$("emp-email").value.trim(),cep:$("emp-cep").value.trim(),endereco:$("emp-endereco").value.trim(),cidade:$("emp-cidade").value.trim(),uf:$("emp-uf").value.trim().toUpperCase(),rodape_documentos:$("emp-rodape").value.trim()};
+ const logo=$("emp-logo")?.files?.[0];if(logo){const ext=(logo.name.split(".").pop()||"png").toLowerCase(),path=`empresa/logo.${ext}`;const up=await sb.storage.from("empresa-assets").upload(path,logo,{upsert:true,contentType:logo.type});if(up.error)return toast("Logo: "+up.error.message);const {data:u}=sb.storage.from("empresa-assets").getPublicUrl(path);obj.logo_url=u.publicUrl}
+ let r;if(empresa?.id)r=await sb.from("empresa_config").update(obj).eq("id",empresa.id);else r=await sb.from("empresa_config").insert(obj);
+ if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Configurações salvas");
 }
 async function addOSTimeline(osId,tipo,descricao){
  const {error}=await sb.from("os_historico").insert({ordem_servico_id:osId,tipo,descricao});if(error)console.warn(error.message);
@@ -1190,18 +1114,11 @@ function companyHeader(){
 
 async function uploadOSPhoto(osId,file,tipo){
  if(!file)return;
- const empresaId=currentEmpresaId();
- if(!empresaId)return toast("Não foi possível identificar a empresa do usuário.");
- const os=ordens.find(x=>x.id===osId);
- if(!os||os.empresa_id!==empresaId)return toast("Ordem de serviço não pertence à empresa atual.");
- const mimeExt={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
- const ext=mimeExt[file.type];
- if(!ext)return toast("Formato inválido. Utilize JPG, PNG ou WEBP.");
- const path=`${empresaId}/${osId}/${crypto.randomUUID()}.${ext}`;
- const up=await sb.storage.from("os-fotos").upload(path,file,{upsert:false,contentType:file.type});
+ const ext=(file.name.split(".").pop()||"jpg").toLowerCase(), path=`${osId}/${crypto.randomUUID()}.${ext}`;
+ const up=await sb.storage.from("os-fotos").upload(path,file,{contentType:file.type||"image/jpeg"});
  if(up.error)return toast("Foto: "+up.error.message);
- const {error}=await sb.from("os_fotos").insert({empresa_id:empresaId,ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
- if(error){await sb.storage.from("os-fotos").remove([path]);return toast(error.message)}
+ const {error}=await sb.from("os_fotos").insert({ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
+ if(error)return toast(error.message);
  await addOSTimeline(osId,"foto","Foto adicionada à OS.");toast("Foto enviada");await viewOS(osId);
 }
 async function deleteOSPhoto(id,path,osId){
@@ -1612,7 +1529,7 @@ async function importCSV(file){
 
 $("login-form").onsubmit=async e=>{e.preventDefault();$("login-error").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});if(error)$("login-error").textContent="E-mail ou senha inválidos."};
 $("forgot-password-btn").onclick=async()=>{const email=$("login-email").value.trim().toLowerCase();if(!email){$("login-error").textContent="Informe seu e-mail para receber o link de redefinição.";return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("login-error").textContent=error?error.message:"Enviamos um link de redefinição para o seu e-mail."};
-$("logout-btn").onclick=async()=>{if(singleSessionMonitorTimer)clearInterval(singleSessionMonitorTimer);singleSessionMonitorTimer=null;await releaseSingleSession();await sb.auth.signOut();currentSession=null;showLogin()};
+$("logout-btn").onclick=async()=>{await releaseSingleSession();await sb.auth.signOut();currentSession=null;showLogin()};
 $("refresh-btn").onclick=refreshAll;$("modal-close").onclick=closeModal;$("modal").onclick=e=>{if(e.target===$("modal"))closeModal()};
 $("novo-cliente").onclick=()=>clienteForm();$("novo-material").onclick=()=>materialForm();$("nova-lista-material").onclick=()=>openListaMaterialForm();$("novo-servico").onclick=()=>servicoForm();$("nova-movimentacao").onclick=movementForm;
 if($("reposicao-selecionar-todos"))$("reposicao-selecionar-todos").onclick=toggleTodosReposicao;
@@ -1756,33 +1673,82 @@ document.addEventListener("DOMContentLoaded",()=>{
  searchableSelectObserver.observe(document.body,{childList:true,subtree:true});
 });
 
-/* V15 — Catálogo Base */
+/* V060 — Banco de Dados Padrão exclusivo do Administrador da Plataforma */
 async function loadCatalogoBase(){
- const data=await fetchAllRows("catalogo_materiais_base","*","codigo",true,1000), error=null;
- if(error)return toast("Erro ao carregar catálogo: "+error.message);
- catalogoBase=data||[];renderCatalogoBase();
+ if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ try{
+   const all=[];let from=0;const pageSize=1000;
+   while(true){
+     const {data,error}=await sb.from("catalogo_materiais_base").select("*").order("codigo").range(from,from+pageSize-1);
+     if(error)throw error;
+     const rows=data||[];all.push(...rows);if(rows.length<pageSize)break;from+=pageSize;
+   }
+   catalogoBase=all;renderCatalogoBase();
+ }catch(error){console.error("Catálogo padrão:",error);toast("Erro ao carregar banco padrão: "+error.message)}
+}
+async function loadMateriaisEmpresasAdmin(){
+ if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ try{
+   const all=[];let offset=0;const pageSize=1000;
+   while(true){
+     const {data,error}=await sb.rpc("admin_listar_materiais_empresas_v1",{p_limit:pageSize,p_offset:offset});
+     if(error)throw error;
+     const rows=data||[];all.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;
+   }
+   materiaisEmpresasAdmin=all;renderMateriaisEmpresasAdmin();
+ }catch(error){console.error("Materiais das empresas:",error);toast("Erro ao consultar materiais das empresas: "+error.message)}
 }
 function renderCatalogoBase(){
+ if(!currentUserProfile?.is_platform_admin)return;
  const t=$("catalogo-table");if(!t)return;
  const n=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const q=n($("catalogo-busca")?.value);
- const rows=catalogoBase.filter(x=>smartSearch(x,q));
- t.innerHTML=rows.map(x=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.descricao)}</td><td>${esc(x.categoria||"")}</td><td>${esc(x.unidade||"")}</td><td>${esc(x.fabricante||"")}</td><td><div class="action-group"><button class="action-btn" onclick="catalogoForm(catalogoBase.find(y=>y.id==='${x.id}'))">Editar</button><button class="action-btn danger" onclick="deleteCatalogoItem('${x.id}')">Excluir</button></div></td></tr>`).join("")||'<tr><td colspan="6">Nenhum material encontrado.</td></tr>';
+ const rows=catalogoBase.filter(x=>!q||n([x.codigo,x.descricao,x.categoria,x.subcategoria,x.fabricante,x.modelo,x.especificacao].join(" ")).includes(q));
+ t.innerHTML=rows.map(x=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.descricao)}</td><td>${esc(x.categoria||"")}</td><td>${esc(x.unidade||"")}</td><td>${esc(x.fabricante||"")}</td><td><div class="action-group"><button class="action-btn" onclick="catalogoForm(catalogoBase.find(y=>y.id==='${x.id}'))">Editar padrão</button><button class="action-btn danger" onclick="deleteCatalogoItem('${x.id}')">Excluir padrão</button></div></td></tr>`).join("")||'<tr><td colspan="6">Nenhum material no banco padrão.</td></tr>';
+}
+function renderMateriaisEmpresasAdmin(){
+ if(!currentUserProfile?.is_platform_admin)return;
+ const t=$("catalogo-empresas-table");if(!t)return;
+ const n=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const q=n($("catalogo-empresas-busca")?.value);
+ const rows=materiaisEmpresasAdmin.filter(x=>!q||n([x.empresa_nome,x.codigo,x.nome,x.descricao,x.categoria,x.fabricante,x.unidade].join(" ")).includes(q));
+ t.innerHTML=rows.map(x=>{
+   const code=String(x.codigo||"").trim();const effectiveCode=code||("EMP-"+String(x.id).replaceAll("-","").slice(0,12).toUpperCase());const exists=catalogoBase.some(c=>String(c.codigo||"").trim().toLowerCase()===effectiveCode.toLowerCase());
+   return `<tr><td>${esc(x.empresa_nome||"Empresa não identificada")}</td><td>${esc(code||"(sem código)")}</td><td><b>${esc(x.nome)}</b><br><small class="muted">${esc(x.descricao||"")}</small></td><td>${esc(x.categoria||"")}</td><td>${esc(x.fabricante||"")}</td><td>${esc(x.unidade||"")}</td><td>${exists?'<span class="muted">Código já existe no padrão</span>':`<button class="action-btn" onclick="importarMaterialEmpresaParaBase('${x.id}')">Importar para padrão</button>`}</td></tr>`;
+ }).join("")||'<tr><td colspan="7">Nenhum material cadastrado pelas empresas.</td></tr>';
+}
+async function catalogoAdminRefresh(){
+ if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ await loadCatalogoBase();await loadMateriaisEmpresasAdmin();
 }
 function catalogoForm(x={}){
- openModal(x.id?"Editar material base":"Novo material base",`<form id="catalogo-form"><div class="form-grid">
+ if(!currentUserProfile?.is_platform_admin)return toast("Somente o Administrador da Plataforma pode editar o banco padrão.");
+ openModal(x.id?"Editar material do banco padrão":"Novo material no banco padrão",`<form id="catalogo-form"><div class="form-grid">
  <label>Código*<input id="cb-codigo" required value="${esc(x.codigo||"")}"></label><label>Descrição*<input id="cb-descricao" required value="${esc(x.descricao||"")}"></label>
  <label>Categoria<input id="cb-categoria" value="${esc(x.categoria||"")}"></label><label>Subcategoria<input id="cb-subcategoria" value="${esc(x.subcategoria||"")}"></label>
  <label>Unidade<input id="cb-unidade" value="${esc(x.unidade||"unidade")}"></label><label>Fabricante<input id="cb-fabricante" value="${esc(x.fabricante||"")}"></label>
  <label>Modelo<input id="cb-modelo" value="${esc(x.modelo||"")}"></label><label class="span-2">Especificação<textarea id="cb-especificacao">${esc(x.especificacao||"")}</textarea></label>
  <label class="span-2">Observações<textarea id="cb-observacoes">${esc(x.observacoes||"")}</textarea></label></div>
- <div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">Salvar</button></div></form>`);
- $("catalogo-form").onsubmit=async e=>{e.preventDefault();const v={codigo:$("cb-codigo").value.trim(),descricao:$("cb-descricao").value.trim(),categoria:$("cb-categoria").value.trim()||null,subcategoria:$("cb-subcategoria").value.trim()||null,unidade:$("cb-unidade").value.trim()||"unidade",fabricante:$("cb-fabricante").value.trim()||null,modelo:$("cb-modelo").value.trim()||null,especificacao:$("cb-especificacao").value.trim()||null,observacoes:$("cb-observacoes").value.trim()||null};const r=x.id?await sb.from("catalogo_materiais_base").update(v).eq("id",x.id):await sb.from("catalogo_materiais_base").insert(v);if(r.error)return toast(r.error.message);closeModal();await loadCatalogoBase();};
+ <p class="muted">Este formulário altera exclusivamente o banco de dados padrão. Os cadastros originais das empresas não são modificados.</p>
+ <div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">Salvar no padrão</button></div></form>`);
+ $("catalogo-form").onsubmit=async e=>{e.preventDefault();if(!currentUserProfile?.is_platform_admin)return toast("Acesso negado.");const v={codigo:$("cb-codigo").value.trim(),descricao:$("cb-descricao").value.trim(),categoria:$("cb-categoria").value.trim()||null,subcategoria:$("cb-subcategoria").value.trim()||null,unidade:$("cb-unidade").value.trim()||"unidade",fabricante:$("cb-fabricante").value.trim()||null,modelo:$("cb-modelo").value.trim()||null,especificacao:$("cb-especificacao").value.trim()||null,observacoes:$("cb-observacoes").value.trim()||null};const r=x.id?await sb.from("catalogo_materiais_base").update(v).eq("id",x.id):await sb.from("catalogo_materiais_base").insert(v);if(r.error)return toast("Erro ao salvar banco padrão: "+r.error.message);closeModal();await catalogoAdminRefresh();toast("Material padrão salvo.")};
 }
 async function deleteCatalogoItem(id){
- if(!confirm("Excluir este item do Catálogo Base? Isso não apaga cópias já importadas pelas empresas."))return;
- const {error}=await sb.from("catalogo_materiais_base").delete().eq("id",id);if(error)return toast(error.message);await loadCatalogoBase();
+ if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ if(!confirm("Excluir este item do banco padrão? Os materiais já cadastrados nas empresas não serão apagados."))return;
+ const {error}=await sb.from("catalogo_materiais_base").delete().eq("id",id);if(error)return toast(error.message);await catalogoAdminRefresh();
 }
+async function importarMaterialEmpresaParaBase(materialId){
+ if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ const m=materiaisEmpresasAdmin.find(x=>String(x.id)===String(materialId));if(!m)return toast("Material de origem não encontrado. Atualize a lista.");
+ const codigo=String(m.codigo||"").trim()||("EMP-"+String(m.id).replaceAll("-","").slice(0,12).toUpperCase());
+ if(catalogoBase.some(c=>String(c.codigo||"").trim().toLowerCase()===codigo.toLowerCase()))return toast("Já existe um material com esse código no banco padrão. Edite o cadastro padrão existente.");
+ if(!confirm(`Importar “${m.nome}” da empresa “${m.empresa_nome}” para o banco padrão? O cadastro original da empresa permanecerá inalterado.`))return;
+ const {data,error}=await sb.rpc("admin_importar_material_catalogo_v1",{p_material_id:materialId});
+ if(error)return toast("Não foi possível importar: "+error.message);
+ await catalogoAdminRefresh();toast("Material copiado para o banco padrão. Agora você pode editá-lo na lista de materiais padrão.");
+}
+
 async function abrirCatalogoEmpresa(){
  if(!commercialModuleEnabled("importar_catalogo")||!can("materiais","write"))return toast("Importação não autorizada.");
  const {data,error}=await sb.rpc("listar_catalogo_disponivel_v15");if(error)return toast(error.message);const lista=data||[];
@@ -1804,10 +1770,12 @@ async function abrirCatalogoEmpresa(){
    toast(`${adicionados} material(is) importado(s). Catálogo: ${presentes}/${total}.`);
  };draw();
 }
-document.addEventListener("click",e=>{if(e.target.closest?.('[data-page="catalogo-base"]'))setTimeout(loadCatalogoBase,0);});
+document.addEventListener("click",e=>{if(e.target.closest?.('[data-page="catalogo-base"]'))setTimeout(catalogoAdminRefresh,0);});
 document.addEventListener("DOMContentLoaded",()=>{
- $("catalogo-busca")?.addEventListener("input",renderCatalogoBase);$("catalogo-atualizar")?.addEventListener("click",loadCatalogoBase);$("catalogo-novo")?.addEventListener("click",()=>catalogoForm({}));
- setTimeout(()=>{const h=document.querySelector("#page-materiais .page-header, #page-materiais .panel-head");if(h&&!$("abrir-catalogo-empresa")){const b=document.createElement("button");b.id="abrir-catalogo-empresa";b.className="btn secondary";b.textContent="Catálogo Core-Orça";b.onclick=abrirCatalogoEmpresa;h.appendChild(b);}},600);
+ $("catalogo-busca")?.addEventListener("input",renderCatalogoBase);
+ $("catalogo-empresas-busca")?.addEventListener("input",renderMateriaisEmpresasAdmin);
+ $("catalogo-atualizar")?.addEventListener("click",catalogoAdminRefresh);
+ $("catalogo-novo")?.addEventListener("click",()=>catalogoForm({}));
 });
 
 
@@ -2128,4 +2096,4 @@ setTimeout(()=>{const binds={
  Object.entries(binds).forEach(([id,fn])=>{const el=$(id);if(el)el.onclick=e=>{e.preventDefault();fn()}});renderUnifilar();
 },50);
 
- document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab)};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(!can("configuracoes","write"))return toast("Sem permissão.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const empresaId=currentEmpresaId();if(!empresaId)return toast("Empresa não identificada.");const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id).eq("empresa_id",empresaId):await sb.from("empresa_config").insert({...obj,empresa_id:empresaId});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});
+ document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab)};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(!can("configuracoes","write"))return toast("Sem permissão.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id):await sb.from("empresa_config").insert({...obj,empresa_id:currentUserProfile.empresa_id});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});

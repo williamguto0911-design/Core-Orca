@@ -45,11 +45,49 @@ async function releaseSingleSession(){
  singleSessionClaimed=false;
 }
 async function blockDuplicateLogin(){
- await sb.auth.signOut({scope:"local"});
- currentSession=null;
+ // Mantém a autenticação local para que o usuário possa autorizar a transferência
+ // da própria sessão. O servidor só troca o token após uma ação explícita.
+ singleSessionClaimed=false;
  showLogin();
  const box=$("login-error");
- if(box)box.textContent="Este usuário já está logado em outro local. Não é possível utilizar a mesma conta simultaneamente em dois locais. Encerre a sessão no outro local e tente novamente.";
+ if(box)box.textContent="Esta conta já está conectada em outro local. Se deseja usar este dispositivo, confirme a transferência da sessão.";
+ const takeover=$("takeover-session-btn");
+ if(takeover)takeover.classList.remove("hidden");
+}
+async function takeoverSingleSession(){
+ const user=currentSession?.user;
+ if(!user?.id)return $("login-error").textContent="Entre com seu e-mail e senha antes de transferir a sessão.";
+ const btn=$("takeover-session-btn");
+ if(btn){btn.disabled=true;btn.textContent="Conectando neste dispositivo...";}
+ try{
+   const token=getOrCreateDeviceSessionToken(user.id);
+   const {data,error}=await sb.rpc("core_orca_takeover_single_session_v040",{p_session_token:token});
+   if(error)throw error;
+   if(data?.ok!==true)throw new Error(data?.message||"Não foi possível transferir a sessão.");
+   singleSessionClaimed=true;
+   if(btn)btn.classList.add("hidden");
+   await showApp(currentSession);
+ }catch(error){
+   console.error("Transferência de sessão:",error);
+   const box=$("login-error");if(box)box.textContent=error.message||"Falha ao desconectar o outro dispositivo.";
+   if(btn){btn.disabled=false;btn.textContent="Desconectar outro local e entrar aqui";}
+ }
+}
+let singleSessionMonitorBusy=false;
+async function monitorSingleSession(){
+ if(!currentSession?.user?.id||!singleSessionClaimed||document.visibilityState!=="visible"||singleSessionMonitorBusy)return;
+ singleSessionMonitorBusy=true;
+ try{
+   const token=getOrCreateDeviceSessionToken(currentSession.user.id);
+   const {data,error}=await sb.rpc("core_orca_claim_single_session_v039",{p_session_token:token});
+   if(!error&&(data?.ok===false||data?.bloqueada===true)){
+     singleSessionClaimed=false;
+     await sb.auth.signOut({scope:"local"});
+     currentSession=null;showLogin();
+     const box=$("login-error");if(box)box.textContent="Sua sessão foi transferida para outro dispositivo.";
+   }
+ }catch(error){console.warn("Verificação da sessão única:",error)}
+ finally{singleSessionMonitorBusy=false}
 }
 
 
@@ -821,7 +859,7 @@ async function v054PresencePulse(){
  if(!currentSession?.user||document.visibilityState!=="visible")return;
  try{await sb.functions.invoke("core-orca-admin-users",{body:{action:"presence-heartbeat-v054"}})}catch(e){console.warn("Presença:",e)}
 }
-setInterval(()=>{v054PresencePulse();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-plataforma")refreshV054AdminStats()},45000);
+setInterval(()=>{v054PresencePulse();monitorSingleSession();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-plataforma")refreshV054AdminStats()},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")v054PresencePulse()});
 
 function renderCargos(){const q=$("cargo-search").value,rows=cargos.filter(c=>smartSearch(c,q));$("cargos-table").innerHTML=rows.map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.descricao||"-")}</td><td>${Object.keys(c.permissoes||{}).filter(k=>c.permissoes[k]?.read||c.permissoes[k]===true).map(statusLabel).join(", ")||"Sem acesso"}</td><td><button class="action-btn" onclick="cargoForm(cargos.find(x=>x.id==='${c.id}'))">Editar</button></td></tr>`).join("")||'<tr><td colspan="4">Nenhum cargo personalizado.</td></tr>'}
@@ -1528,6 +1566,7 @@ async function importCSV(file){
 }
 
 $("login-form").onsubmit=async e=>{e.preventDefault();$("login-error").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});if(error)$("login-error").textContent="E-mail ou senha inválidos."};
+if($("takeover-session-btn"))$("takeover-session-btn").onclick=takeoverSingleSession;
 $("forgot-password-btn").onclick=async()=>{const email=$("login-email").value.trim().toLowerCase();if(!email){$("login-error").textContent="Informe seu e-mail para receber o link de redefinição.";return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("login-error").textContent=error?error.message:"Enviamos um link de redefinição para o seu e-mail."};
 $("logout-btn").onclick=async()=>{await releaseSingleSession();await sb.auth.signOut();currentSession=null;showLogin()};
 $("refresh-btn").onclick=refreshAll;$("modal-close").onclick=closeModal;$("modal").onclick=e=>{if(e.target===$("modal"))closeModal()};

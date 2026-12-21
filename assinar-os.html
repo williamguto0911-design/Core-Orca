@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assinatura da Ordem de Serviço</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f3f5f8}*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:900px;margin:0 auto}.card{background:#fff;border:1px solid #e2e7ef;border-radius:16px;padding:24px;margin:16px 0;box-shadow:0 5px 20px #1720330b}.brand{font-weight:800;letter-spacing:.04em;color:#1f2937}.brand span{color:#2563eb}h1{font-size:25px;margin:8px 0}h2{font-size:18px;margin:0 0 14px}.muted{color:#64748b}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{padding:12px;background:#f8fafc;border-radius:10px;min-width:0}.field small{display:block;color:#64748b;margin-bottom:4px}.field strong{overflow-wrap:anywhere}.items{width:100%;border-collapse:collapse}.items th,.items td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf1}.items th{font-size:13px;color:#64748b}.total{text-align:right;font-size:20px;font-weight:800;margin-top:16px}.signature{border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;background:#fff;touch-action:none}.signature canvas{display:block;width:100%;height:190px;touch-action:none}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.btn{border:0;border-radius:9px;padding:12px 18px;font-weight:700;cursor:pointer}.primary{background:#2563eb;color:white}.secondary{background:#e9eef5;color:#1e293b}.btn:disabled{opacity:.55;cursor:not-allowed}input[type=text]{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}.consent{display:flex;gap:10px;align-items:flex-start;line-height:1.45;margin-top:14px}.error{color:#b91c1c}.success{color:#047857}.hidden{display:none!important}@media(max-width:620px){body{padding:12px}.card{padding:17px}.grid{grid-template-columns:1fr}.items{font-size:13px}.items th,.items td{padding:7px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="card"><div class="brand">CORE <span>ORÇA</span></div><h1>Assinatura da Ordem de Serviço</h1><p class="muted">Confira os dados e os serviços descritos antes de registrar seu aceite.</p></div>
+ <div id="loading" class="card">Carregando documento…</div>
+ <div id="error" class="card hidden error" role="alert"></div>
+ <div id="document" class="hidden">
+  <section class="card"><h2>Dados da Ordem de Serviço</h2><div id="os-data" class="grid"></div></section>
+  <section class="card"><h2>Dados do cliente</h2><div id="client-data" class="grid"></div></section>
+  <section class="card"><h2>Serviços e materiais</h2><div style="overflow-x:auto"><table class="items"><thead><tr><th>Descrição</th><th>Qtd.</th><th>Valor unitário</th><th>Total</th></tr></thead><tbody id="items"></tbody></table></div><div id="total" class="total"></div></section>
+  <section class="card"><h2>Confirmar aceite</h2><label>Nome completo<input id="signer-name" type="text" maxlength="160" autocomplete="name" placeholder="Digite seu nome completo"></label>
+   <p class="muted">Assine no espaço abaixo usando o dedo, caneta digital ou mouse.</p><div class="signature"><canvas id="signature-canvas"></canvas></div>
+   <div class="actions"><button type="button" id="clear-signature" class="btn secondary">Limpar assinatura</button></div>
+   <label class="consent"><input id="consent" type="checkbox"><span>Li e concordo com os termos desta Ordem de Serviço. Confirmo que estou realizando o aceite eletrônico deste documento.</span></label>
+   <div class="actions"><button type="button" id="submit-signature" class="btn primary">Confirmar e assinar</button></div>
+   <p id="status" class="muted" role="status"></p>
+  </section>
+ </div>
+ <div id="done" class="card hidden"><h2 class="success">Assinatura registrada com sucesso</h2><p id="done-text">Obrigado. Seu aceite foi registrado.</p><p class="muted">Você pode fechar esta página.</p></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/signature_pad@5.0.4/dist/signature_pad.umd.min.js"></script>
+<script>
+(()=>{
+ const SUPABASE_URL="https://vihhktumvtfdcnthekic.supabase.co";
+ const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhbGciOiJIUzI1NiIsInJlZiI6InZpaGhrdHVtdnRmZGNudGhla2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NjY5NTksImV4cCI6MjEwNTE0Mjk1OX0.F6dsoPwigniSvr6Cw8A8S91tr7KAH-utME0uAwr4etpo";
+ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY),$=id=>document.getElementById(id);
+ const token=new URLSearchParams(location.search).get('token');let pad=null;
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+ const date=v=>v?new Date(v+'T12:00:00').toLocaleDateString('pt-BR'):'—';
+ const field=(label,value)=>`<div class="field"><small>${esc(label)}</small><strong>${esc(value||'—')}</strong></div>`;
+ function showError(msg){$('loading').classList.add('hidden');$('document').classList.add('hidden');$('error').textContent=msg||'Não foi possível abrir este link.';$('error').classList.remove('hidden')}
+ function resizeCanvas(){const canvas=$('signature-canvas'),ratio=Math.max(window.devicePixelRatio||1,1),data=pad?.toData();canvas.width=canvas.offsetWidth*ratio;canvas.height=190*ratio;const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);pad?.clear();if(data?.length)pad.fromData(data)}
+ async function init(){
+  if(!token){showError('Link sem código de acesso. Confira se recebeu o endereço completo.');return}
+  const {data,error}=await sb.rpc('os_assinatura_publica',{p_token:token});
+  if(error||!data?.ok){showError(data?.mensagem||error?.message||'Link inválido, expirado ou indisponível.');return}
+  const doc=data.documento||{},o=doc.os||{},c=doc.cliente||{},items=doc.itens||[];
+  $('os-data').innerHTML=[field('Número',o.numero),field('Data de abertura',date(o.data_abertura)),field('Status',o.status),field('Responsável',o.responsavel),field('Local do serviço',o.local_servico),field('Previsão de conclusão',date(o.previsao_conclusao)),field('Solicitação',o.descricao_problema),field('Observações',o.observacoes)].join('');
+  $('client-data').innerHTML=[field('Nome / Razão social',c.nome),field('CPF / CNPJ',c.documento),field('Telefone',c.telefone),field('Celular',c.celular),field('E-mail',c.email),field('Endereço',[c.endereco,c.numero,c.complemento,c.bairro,c.cidade,c.estado].filter(Boolean).join(', '))].join('');
+  $('items').innerHTML=items.map(i=>`<tr><td>${esc(i.descricao)}</td><td>${Number(i.quantidade||0).toLocaleString('pt-BR')}</td><td>${money(i.valor_unitario)}</td><td>${money(Number(i.quantidade||0)*Number(i.valor_unitario||0))}</td></tr>`).join('')||'<tr><td colspan="4">Nenhum item informado.</td></tr>';
+  $('total').textContent='Total: '+money(o.total);
+  $('loading').classList.add('hidden');$('document').classList.remove('hidden');
+  pad=new SignaturePad($('signature-canvas'),{minWidth:1,maxWidth:2.5});resizeCanvas();window.addEventListener('resize',resizeCanvas);
+  $('clear-signature').onclick=()=>pad.clear();
+  $('submit-signature').onclick=async()=>{
+   const name=$('signer-name').value.trim();if(name.length<3)return $('status').textContent='Informe seu nome completo.';
+   if(pad.isEmpty())return $('status').textContent='Faça sua assinatura no campo indicado.';
+   if(!$('consent').checked)return $('status').textContent='Marque a confirmação de leitura e aceite.';
+   const btn=$('submit-signature');btn.disabled=true;$('status').textContent='Registrando assinatura…';
+   const {data:result,error:signError}=await sb.rpc('os_assinatura_confirmar',{p_token:token,p_nome:name,p_confirmacao:'Li e concordo com os termos desta Ordem de Serviço.',p_assinatura_data_url:pad.toDataURL('image/png'),p_user_agent:navigator.userAgent});
+   if(signError||!result?.ok){btn.disabled=false;$('status').textContent=signError?.message||'Não foi possível registrar a assinatura.';return}
+   $('document').classList.add('hidden');$('done-text').textContent=`Aceite registrado em ${new Date(result.assinado_em).toLocaleString('pt-BR')} em nome de ${result.nome}.`;$('done').classList.remove('hidden');
+  };
+ }
+ init().catch(e=>showError(e.message));
+})();
+</script>
+</body></html>

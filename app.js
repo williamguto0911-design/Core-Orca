@@ -1163,12 +1163,23 @@ async function deleteOSPhoto(id,path,osId){
  if(!confirm("Excluir esta foto?"))return;
  await sb.storage.from("os-fotos").remove([path]);const {error}=await sb.from("os_fotos").delete().eq("id",id);if(error)return toast(error.message);await viewOS(osId);
 }
-async function openSignature(osId){
- openModal("Assinatura do cliente",`<label>Nome do cliente<input id="sig-name"></label><div class="signature-wrap"><canvas id="signature-canvas" width="850" height="190"></canvas></div><div class="modal-actions"><button type="button" id="sig-clear" class="btn secondary">Limpar</button><button type="button" class="btn secondary" onclick="viewOS('${osId}')">Cancelar</button><button type="button" id="sig-save" class="btn primary">Salvar assinatura</button></div>`);
- const pad=new SignaturePad($("signature-canvas"),{minWidth:1,maxWidth:2.5});
- $("sig-clear").onclick=()=>pad.clear();
- $("sig-save").onclick=async()=>{if(pad.isEmpty())return toast("Faça a assinatura.");const {error}=await sb.from("ordens_servico").update({assinatura_nome:$("sig-name").value.trim(),assinatura_data_url:pad.toDataURL("image/png"),assinatura_em:new Date().toISOString()}).eq("id",osId);if(error)return toast(error.message);await addOSTimeline(osId,"assinatura","Assinatura do cliente registrada.");toast("Assinatura salva");await loadOrdens();await viewOS(osId)};
+async function solicitarAssinaturaOS(osId){
+ const o=ordens.find(x=>x.id===osId);if(!o)return toast("OS não encontrada.");
+ if(o.status==="cancelada")return toast("Não é possível solicitar assinatura de uma OS cancelada.");
+ if(o.assinatura_em)return toast("Esta OS já possui uma assinatura registrada.");
+ const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+ const token=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+ const expiraEm=new Date(Date.now()+7*24*60*60*1000).toISOString();
+ const {data,error}=await sb.rpc("os_assinatura_criar_link",{p_ordem_servico_id:osId,p_token:token,p_expira_em:expiraEm});
+ if(error)return toast("Não foi possível gerar o link: "+error.message);
+ const url=new URL("assinar-os.html",location.href);url.searchParams.set("token",token);
+ const link=url.toString();
+ try{await navigator.clipboard.writeText(link);toast("Link de assinatura copiado. Válido por 7 dias.")}
+ catch(e){prompt("Copie o link para enviar ao cliente:",link)}
+ await addOSTimeline(osId,"assinatura_link","Link de assinatura gerado; validade até "+new Date(expiraEm).toLocaleString("pt-BR")+".");
+ await viewOS(osId);
 }
+
 function clientePDFHTML(c, titulo="Dados cadastrais do cliente"){
  if(!c)return `<div class="client-data"><div class="client-data-title">${esc(titulo)}</div><p>Cliente não localizado.</p></div>`;
  const endereco=[c.endereco,c.numero,c.complemento,c.bairro,c.cidade,c.estado].filter(Boolean).map(esc).join(" — ");
@@ -1587,7 +1598,7 @@ async function viewOS(id){
  <div class="profit-box"><div><small>Valor da OS</small><br><b>${money(o.total)}</b></div><div><small>Custo de materiais</small><br><b>${money(custoMateriais)}</b></div><div><small>Margem bruta estimada</small><br><b>${money(lucro)}</b></div></div><h4 class="section-title">Histórico</h4><div class="timeline">${timelineHTML}</div><h4 class="section-title">Fotos</h4><div class="form-grid"><label>Tipo<select id="photo-type"><option value="antes">Antes</option><option value="durante">Durante</option><option value="depois">Depois</option></select></label><label>Adicionar foto<input id="photo-file" type="file" accept="image/*" capture="environment"></label></div><div class="photo-grid">${photoCards||'<span class="muted">Nenhuma foto.</span>'}</div>
  <h4 class="section-title">Recibos vinculados</h4><div>${recibos.filter(r=>r.ordem_servico_id===id).map(r=>`<button class="action-btn" onclick="viewRecibo(\'${r.id}\')">${esc(r.numero)}</button>`).join(" ")||'<span class="muted">Nenhum recibo vinculado.</span>'}</div><h4 class="section-title">Assinatura</h4><p>${o.assinatura_nome?`Assinado por <b>${esc(o.assinatura_nome)}</b> em ${new Date(o.assinatura_em).toLocaleString("pt-BR")}`:"Ainda não assinada."}</p>
  ${o.status!=="concluida"&&o.status!=="cancelada"?`<div class="warning">Ao concluir, os materiais desta OS serão baixados automaticamente do estoque.</div>`:""}
- <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Fechar</button>${(o.status==="concluida"?currentUserProfile?.tipo==="gerente":(o.status!=="cancelada"&&can("os","write")))?`<button class="btn primary" onclick="editOS('${o.id}')">Editar OS</button>`:""}<button class="btn secondary" onclick="printOS('${o.id}')">PDF / Imprimir</button><button class="btn secondary" onclick="openSignature('${o.id}')">Assinatura</button>${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="btn success" onclick="concluirOS('${o.id}')">Concluir OS</button>`:""}</div>`);
+ <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Fechar</button>${(o.status==="concluida"?currentUserProfile?.tipo==="gerente":(o.status!=="cancelada"&&can("os","write")))?`<button class="btn primary" onclick="editOS('${o.id}')">Editar OS</button>`:""}<button class="btn secondary" onclick="printOS('${o.id}')">PDF / Imprimir</button>${!o.assinatura_em?`<button class="btn secondary" onclick="solicitarAssinaturaOS('${o.id}')">Solicitar assinatura por link</button>`:`<span class="badge success">Assinatura registrada</span>`}${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="btn success" onclick="concluirOS('${o.id}')">Concluir OS</button>`:""}</div>`);
  $("photo-file").onchange=e=>uploadOSPhoto(id,e.target.files[0],$("photo-type").value);
 }
 async function concluirOS(id){

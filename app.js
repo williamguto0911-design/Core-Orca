@@ -1,4 +1,4 @@
-/* Core Orça V060 — Banco de Dados Padrão no Administrador da Plataforma */
+/* Core Orça V061 — Edição completa de Ordens de Serviço */
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
@@ -587,7 +587,7 @@ function renderOrcamentos(){
 async function deleteOrcamento(id){const o=orcamentos.find(x=>x.id===id);if(!o||!confirm(`Excluir o orçamento ${o.numero}?`))return;const {error}=await sb.from("orcamentos").delete().eq("id",id);if(error)return toast(error.message);await loadOrcamentos();renderOrcamentos();renderDashboard();toast("Orçamento excluído")}
 function renderOS(){
  const q=$("os-search").value, sf=$("os-status-filter").value;const rows=ordens.filter(o=>(!sf||o.status===sf)&&smartSearch(o,q));
- $("os-table").innerHTML=rows.map(o=>`<tr><td><b>${esc(o.numero)}</b></td><td>${esc(o.clientes?.nome||"-")}</td><td>${new Date(o.data_abertura+"T12:00:00").toLocaleDateString("pt-BR")}</td><td>${esc(o.responsavel||"-")}</td><td><span class="badge ${esc(o.status)}">${statusLabel(o.status)}</span></td><td>${money(o.total)}</td><td><div class="actions"><button class="action-btn" onclick="viewOS('${o.id}')">Abrir</button><button class="action-btn" onclick="editOS('${o.id}')">Editar</button><button class="action-btn danger" onclick="deleteOS('${o.id}')">Excluir</button>${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="action-btn" onclick="concluirOS('${o.id}')">Concluir</button>`:""}</div></td></tr>`).join("")||`<tr><td colspan="7">Nenhuma OS encontrada.</td></tr>`;
+ $("os-table").innerHTML=rows.map(o=>{const podeEditar=o.status==="concluida"?currentUserProfile?.tipo==="gerente":(o.status!=="cancelada"&&can("os","write"));return `<tr><td><b>${esc(o.numero)}</b></td><td>${esc(o.clientes?.nome||"-")}</td><td>${new Date(o.data_abertura+"T12:00:00").toLocaleDateString("pt-BR")}</td><td>${esc(o.responsavel||"-")}</td><td><span class="badge ${esc(o.status)}">${statusLabel(o.status)}</span></td><td>${money(o.total)}</td><td><div class="actions"><button class="action-btn" onclick="viewOS('${o.id}')">Abrir</button>${podeEditar?`<button class="action-btn" onclick="editOS('${o.id}')">Editar</button>`:""}<button class="action-btn danger" onclick="deleteOS('${o.id}')">Excluir</button>${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="action-btn" onclick="concluirOS('${o.id}')">Concluir</button>`:""}</div></td></tr>`}).join("")||`<tr><td colspan="7">Nenhuma OS encontrada.</td></tr>`;
 }
 
 
@@ -1527,6 +1527,51 @@ function osForm(){
  setupItemEditor();$("f-desconto").oninput=calcEditorTotal;
  $("entity-form").onsubmit=async e=>{e.preventDefault();const subtotal=editorItens.reduce((s,i)=>s+i.quantidade*i.valor_unitario,0),desconto=Number($("f-desconto").value)||0;const header={cliente_id:$("f-cliente").value,data_abertura:$("f-data").value,responsavel:$("f-responsavel").value.trim(),status:$("f-status").value,local_servico:$("f-local").value.trim(),descricao_problema:$("f-problema").value.trim(),previsao_conclusao:$("f-previsao").value||null,observacoes:$("f-obs").value.trim(),subtotal,desconto,total:Math.max(0,subtotal-desconto)};const {data,error}=await sb.from("ordens_servico").insert(header).select().single();if(error)return toast("Erro: "+error.message);if(editorItens.length){const itens=editorItens.map((i,n)=>({ordem_servico_id:data.id,tipo:i.tipo,material_id:i.tipo==="material"?i.referencia_id:null,servico_id:i.tipo==="servico"?i.referencia_id:null,descricao:i.descricao,quantidade:i.quantidade,valor_unitario:i.valor_unitario,ordem:n}));const r=await sb.from("ordem_servico_itens").insert(itens);if(r.error)return toast("OS criada, mas houve erro nos itens: "+r.error.message)}closeModal();await loadOrdens();renderOS();renderDashboard();toast("OS criada: "+data.numero)};
 }
+async function editOS(id){
+ const o=ordens.find(x=>x.id===id);if(!o)return toast("Ordem de Serviço não encontrada.");
+ const gerente=currentUserProfile?.tipo==="gerente";
+ if(o.status==="concluida"&&!gerente)return toast("Somente o Gerente pode editar uma OS concluída.");
+ if(o.status==="cancelada")return toast("Uma OS cancelada não pode ser editada.");
+ if(!gerente&&!can("os","write"))return toast("Você não tem permissão para editar Ordens de Serviço.");
+ const {data:itens,error}=await sb.from("ordem_servico_itens").select("*").eq("ordem_servico_id",id).order("ordem");
+ if(error)return toast("Não foi possível carregar os itens: "+error.message);
+ editorItens=(itens||[]).map(i=>({id:i.id,tipo:i.tipo,referencia_id:i.material_id||i.servico_id||null,descricao:i.descricao||"",quantidade:Number(i.quantidade)||1,valor_unitario:Number(i.valor_unitario)||0}));
+ editorEditingIndex=-1;
+ const opts=clientes.map(c=>`<option value="${c.id}" ${String(c.id)===String(o.cliente_id)?"selected":""}>${esc(c.nome)}</option>`).join("");
+ openModal("Editar Ordem de Serviço "+o.numero,`<form id="entity-form"><div class="form-grid">
+ <label>Cliente*<select id="f-cliente" required><option value="">Selecione...</option>${opts}</select></label>
+ <label>Data de abertura<input id="f-data" type="date" value="${esc(o.data_abertura||today())}"></label>
+ <label>Responsável<input id="f-responsavel" value="${esc(o.responsavel||"")}"></label>
+ <label>Status<select id="f-status"><option value="aberta" ${o.status==="aberta"?"selected":""}>Aberta</option><option value="em_andamento" ${o.status==="em_andamento"?"selected":""}>Em andamento</option><option value="aguardando_material" ${o.status==="aguardando_material"?"selected":""}>Aguardando material</option>${gerente&&o.status==="concluida"?'<option value="concluida" selected>Concluída</option>':""}</select></label>
+ <label class="span-2">Endereço/local do serviço<input id="f-local" value="${esc(o.local_servico||"")}"></label>
+ <label class="span-2">Problema / solicitação<textarea id="f-problema" required>${esc(o.descricao_problema||"")}</textarea></label>
+ <label>Desconto (R$)<input id="f-desconto" type="number" min="0" step="0.01" value="${Number(o.desconto)||0}"></label>
+ <label>Previsão<input id="f-previsao" type="date" value="${esc(o.previsao_conclusao||"")}"></label>
+ <label class="span-2">Observações<textarea id="f-obs">${esc(o.observacoes||"")}</textarea></label>
+ </div>${itemEditorHTML()}<div class="modal-actions"><button type="button" class="btn secondary" onclick="viewOS('${id}')">Cancelar</button><button class="btn primary">Salvar alterações</button></div></form>`);
+ setupItemEditor();$("f-desconto").oninput=calcEditorTotal;renderEditorItens();
+ $("entity-form").onsubmit=async e=>{
+   e.preventDefault();
+   if(o.status==="concluida"&&currentUserProfile?.tipo!=="gerente")return toast("Somente o Gerente pode editar uma OS concluída.");
+   if(!editorItens.length)return toast("Adicione pelo menos um serviço ou material.");
+   const subtotal=editorItens.reduce((sum,i)=>sum+Number(i.quantidade)*Number(i.valor_unitario),0);
+   const desconto=Number($("f-desconto").value)||0;
+   if(desconto<0||desconto>subtotal)return toast("O desconto deve estar entre zero e o subtotal.");
+   const header={cliente_id:$("f-cliente").value,data_abertura:$("f-data").value,responsavel:$("f-responsavel").value.trim(),status:$("f-status").value,local_servico:$("f-local").value.trim(),descricao_problema:$("f-problema").value.trim(),previsao_conclusao:$("f-previsao").value||null,observacoes:$("f-obs").value.trim(),subtotal,desconto,total:Math.max(0,subtotal-desconto)};
+   if(!header.cliente_id)return toast("Selecione o cliente.");
+   if(!confirm("Salvar todas as alterações desta Ordem de Serviço?"))return;
+   const up=await sb.from("ordens_servico").update(header).eq("id",id);
+   if(up.error)return toast("Erro ao atualizar a OS: "+up.error.message);
+   const del=await sb.from("ordem_servico_itens").delete().eq("ordem_servico_id",id);
+   if(del.error)return toast("Cabeçalho atualizado, mas não foi possível atualizar os itens: "+del.error.message);
+   const payload=editorItens.map((i,n)=>({ordem_servico_id:id,tipo:i.tipo,material_id:i.tipo==="material"?i.referencia_id:null,servico_id:i.tipo==="servico"?i.referencia_id:null,descricao:i.descricao,quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),ordem:n}));
+   const ins=await sb.from("ordem_servico_itens").insert(payload);
+   if(ins.error)return toast("Dados principais atualizados, mas houve erro ao salvar os itens: "+ins.error.message);
+   await addOSTimeline(id,"edicao",`Ordem de Serviço editada por ${currentUserProfile?.nome||currentUserProfile?.email||"usuário"}. Itens e dados cadastrais da OS atualizados.`);
+   await loadOrdens();renderOS();renderDashboard();toast("Ordem de Serviço atualizada com sucesso.");await viewOS(id);
+ };
+}
+
 async function viewOS(id){
  const o=ordens.find(x=>x.id===id);
  const [{data:itens,error},{data:fotos,error:fotoError},historico]=await Promise.all([
@@ -1542,7 +1587,7 @@ async function viewOS(id){
  <div class="profit-box"><div><small>Valor da OS</small><br><b>${money(o.total)}</b></div><div><small>Custo de materiais</small><br><b>${money(custoMateriais)}</b></div><div><small>Margem bruta estimada</small><br><b>${money(lucro)}</b></div></div><h4 class="section-title">Histórico</h4><div class="timeline">${timelineHTML}</div><h4 class="section-title">Fotos</h4><div class="form-grid"><label>Tipo<select id="photo-type"><option value="antes">Antes</option><option value="durante">Durante</option><option value="depois">Depois</option></select></label><label>Adicionar foto<input id="photo-file" type="file" accept="image/*" capture="environment"></label></div><div class="photo-grid">${photoCards||'<span class="muted">Nenhuma foto.</span>'}</div>
  <h4 class="section-title">Recibos vinculados</h4><div>${recibos.filter(r=>r.ordem_servico_id===id).map(r=>`<button class="action-btn" onclick="viewRecibo(\'${r.id}\')">${esc(r.numero)}</button>`).join(" ")||'<span class="muted">Nenhum recibo vinculado.</span>'}</div><h4 class="section-title">Assinatura</h4><p>${o.assinatura_nome?`Assinado por <b>${esc(o.assinatura_nome)}</b> em ${new Date(o.assinatura_em).toLocaleString("pt-BR")}`:"Ainda não assinada."}</p>
  ${o.status!=="concluida"&&o.status!=="cancelada"?`<div class="warning">Ao concluir, os materiais desta OS serão baixados automaticamente do estoque.</div>`:""}
- <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Fechar</button><button class="btn secondary" onclick="printOS('${o.id}')">PDF / Imprimir</button><button class="btn secondary" onclick="openSignature('${o.id}')">Assinatura</button>${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="btn success" onclick="concluirOS('${o.id}')">Concluir OS</button>`:""}</div>`);
+ <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Fechar</button>${(o.status==="concluida"?currentUserProfile?.tipo==="gerente":(o.status!=="cancelada"&&can("os","write")))?`<button class="btn primary" onclick="editOS('${o.id}')">Editar OS</button>`:""}<button class="btn secondary" onclick="printOS('${o.id}')">PDF / Imprimir</button><button class="btn secondary" onclick="openSignature('${o.id}')">Assinatura</button>${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="btn success" onclick="concluirOS('${o.id}')">Concluir OS</button>`:""}</div>`);
  $("photo-file").onchange=e=>uploadOSPhoto(id,e.target.files[0],$("photo-type").value);
 }
 async function concluirOS(id){

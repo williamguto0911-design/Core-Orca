@@ -2,6 +2,7 @@
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
+const PLATFORM_ADMIN_EMAIL = "admin@coreorca.com.br"; // Conta principal autorizada da plataforma.
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZpaGhrdHVtdnRmZGNudGhla2ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NjY5NTksImV4cCI6MjEwNTE0Mjk1OX0.F6dsoPwigniSvr6CwA8S91tr7KAH-utME0uAwr4etpo";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -262,7 +263,7 @@ function renderCurrent(){
   if(currentPage==="cobrancas")renderCobrancas();
  if(currentPage==="notas-fiscais")fiscalLoad();
   if(currentPage==="cargos")renderCargos();
-  if(currentPage==="admin-plataforma"){renderSaasAdmin();refreshV054AdminStats();maintenanceAdminRefresh()}
+  if(currentPage==="admin-plataforma" && currentUserProfile?.is_platform_admin){renderSaasAdmin();refreshV054AdminStats();maintenanceAdminRefresh()}
   if(currentPage==="catalogo-base"){renderCatalogoBase()}
   if(currentPage==="unifilar")renderUnifilar();
   if(currentPage==="levantamento")levInit();
@@ -313,7 +314,9 @@ async function loadCurrentProfile(user){
    const r=await sb.rpc("core_orca_context");
    rpcData=r.data;rpcError=r.error;
  }catch(e){rpcError=e}
- if(rpcData?.is_platform_admin){currentUserProfile=rpcData;return}
+ if(rpcData?.is_platform_admin && String(user?.email||"").trim().toLowerCase()===PLATFORM_ADMIN_EMAIL){
+   currentUserProfile={...rpcData,is_platform_admin:true};return;
+ }
  try{
    const {data:vinculo,error}=await sb.from("empresa_usuarios")
      .select("id,empresa_id,nome,email,tipo,cargo_id,ativo,deve_trocar_senha")
@@ -346,7 +349,12 @@ async function loadUsuarios(){const {data,error}=await sb.from("empresa_usuarios
 async function loadRecibos(){const {data,error}=await sb.from("recibos").select("*,clientes(nome)").order("created_at",{ascending:false});if(error){recibos=[];return}recibos=data||[]}
 async function loadListasMateriais(){const {data,error}=await sb.from("listas_materiais").select("*,clientes(nome),orcamentos(numero),recibos!listas_materiais_recibo_id_fkey(numero),ordens_servico(numero),lista_materiais_itens(id)").order("created_at",{ascending:false});if(error){listasMateriais=[];console.warn("Listas de materiais:",error.message);return}listasMateriais=data||[]}
 async function loadCargos(){const {data,error}=await sb.from("cargos").select("*").order("nome");if(error){cargos=[];return}cargos=data||[]}
-async function loadSaasAdmin(){const [{data,error},{data:mods,error:me}]=await Promise.all([sb.rpc("admin_list_empresas"),sb.rpc("admin_get_empresa_modulos_v040")]);if(error){empresasSaas=[];return}const mm=Object.fromEntries((mods||[]).map(x=>[x.empresa_id,x.modulos||{}]));empresasSaas=(data||[]).map(x=>({...x,modulos_ativos:mm[x.id]||{}}));if(me)console.warn("Módulos:",me.message)}
+async function loadSaasAdmin(){
+ if(!currentUserProfile?.is_platform_admin){empresasSaas=[];return}
+ const [{data,error},{data:mods,error:me}]=await Promise.all([sb.rpc("admin_list_empresas"),sb.rpc("admin_get_empresa_modulos_v040")]);
+ if(error){empresasSaas=[];return}
+ const mm=Object.fromEntries((mods||[]).map(x=>[x.empresa_id,x.modulos||{}]));empresasSaas=(data||[]).map(x=>({...x,modulos_ativos:mm[x.id]||{}}));if(me)console.warn("Módulos:",me.message)
+}
 const NOTIFICATION_TYPES=[
  {key:"estoque_baixo",label:"Estoque baixo"},
  {key:"financeiro_vencido",label:"Financeiro vencido"},
@@ -476,6 +484,7 @@ function renderDashboard(){
   renderAlerts();
 }
 function navigate(page){
+ if(["admin-plataforma","catalogo-base"].includes(page) && !currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
  if(page==="catalogo-base" && !currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
  if(page==="notas-fiscais" && currentUserProfile?.tipo!=="gerente")return toast("Sem permissão.");
   if(!currentUserProfile?.is_platform_admin && (!commercialModuleEnabled(commercialPageKey(page)) || !commercialModuleEnabled(({cobrancas:"financeiro","reposicao-estoque":"estoque",levantamento:"unifilar"})[page]||commercialPageKey(page))))return toast("Módulo não contratado.");

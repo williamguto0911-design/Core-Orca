@@ -1,4 +1,4 @@
-/* Core Orça V066 — correção estrutural e controle de acesso Empresas e Licenças */
+/* Core Orça V067 — central de suporte, administração organizada e catálogo paginado */
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
@@ -234,7 +234,7 @@ async function refreshAll(){
   if(currentUserProfile?.is_platform_admin){
     await loadSaasAdmin();
     applyPermissions();
-    navigate("admin-plataforma");
+    navigate("admin-manutencao");
     return;
   }
   await Promise.all([loadCompanyModules(),loadClientes(),loadMateriais(),loadServicos(),loadOrcamentos(),loadOrdens(),loadAgenda(),loadFinanceiro(),loadTecnicos(),loadFornecedores(),loadCompras(),loadUsuarios(),loadEmpresa(),loadRecibos(),loadListasMateriais(),loadCargos(),loadCobrancas()]);
@@ -263,7 +263,10 @@ function renderCurrent(){
   if(currentPage==="cobrancas")renderCobrancas();
  if(currentPage==="notas-fiscais")fiscalLoad();
   if(currentPage==="cargos")renderCargos();
-  if(currentPage==="admin-plataforma" && isAuthorizedPlatformAdmin()){renderSaasAdmin();refreshV054AdminStats();maintenanceAdminRefresh()}
+  if(["admin-empresas"].includes(currentPage) && isAuthorizedPlatformAdmin()){renderSaasAdmin();refreshV054AdminStats()}
+  if(["admin-manutencao","admin-avisos"].includes(currentPage) && isAuthorizedPlatformAdmin())maintenanceAdminRefresh();
+  if(currentPage==="admin-chamados" && isAuthorizedPlatformAdmin())supportLoadAdminTickets();
+  if(currentPage==="suporte")supportLoadUserTickets();
   if(currentPage==="catalogo-base"){renderCatalogoBase()}
   if(currentPage==="unifilar")renderUnifilar();
   if(currentPage==="levantamento")levInit();
@@ -439,7 +442,7 @@ function applyPermissions(){
  const platform=isAuthorizedPlatformAdmin();
  if(!platform){
    document.querySelectorAll(".platform-only").forEach(el=>el.classList.add("hidden"));
-   if(["admin-plataforma","catalogo-base"].includes(currentPage)){
+   if(["admin-plataforma","admin-manutencao","admin-avisos","admin-chamados","admin-empresas","catalogo-base"].includes(currentPage)){
      currentPage="dashboard";
      document.querySelectorAll(".page").forEach(el=>el.classList.add("hidden"));
      $("page-dashboard")?.classList.remove("hidden");
@@ -454,11 +457,9 @@ function applyPermissions(){
  // evitando que ele fique visível caso a estrutura da página seja reorganizada.
  document.querySelectorAll(".platform-only").forEach(el=>el.classList.toggle("hidden",!platform));
  if(!platform){
-   document.querySelectorAll('[data-page="admin-plataforma"], [data-page="catalogo-base"]').forEach(el=>el.classList.add("hidden"));
-   const adminPage=$("page-admin-plataforma");
-   const catalogPage=$("page-catalogo-base");
-   adminPage?.classList.add("hidden");
-   catalogPage?.classList.add("hidden");
+   document.querySelectorAll('[data-page^="admin-"], [data-page="catalogo-base"]').forEach(el=>el.classList.add("hidden"));
+   ["admin-manutencao","admin-avisos","admin-chamados","admin-empresas"].forEach(k=>$(`page-${k}`)?.classList.add("hidden"));
+   $("page-catalogo-base")?.classList.add("hidden");
  }
  // V036.1: permissões de gerente devem controlar apenas elementos de acesso/ação.
  // Nunca remova a classe hidden de uma seção .page aqui, pois a navegação é
@@ -511,8 +512,8 @@ function renderDashboard(){
   renderAlerts();
 }
 function navigate(page){
- if(["admin-plataforma","catalogo-base"].includes(page) && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
- if(page==="catalogo-base" && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ if((page.startsWith("admin-")||page==="catalogo-base") && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ 
  if(page==="notas-fiscais" && currentUserProfile?.tipo!=="gerente")return toast("Sem permissão.");
   if(!currentUserProfile?.is_platform_admin && (!commercialModuleEnabled(commercialPageKey(page)) || !commercialModuleEnabled(({cobrancas:"financeiro","reposicao-estoque":"estoque",levantamento:"unifilar"})[page]||commercialPageKey(page))))return toast("Módulo não contratado.");
   currentPage=page;document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));$("page-"+page).classList.remove("hidden");
@@ -520,7 +521,7 @@ function navigate(page){
   refreshNavGroups();
   if(page==="notificacoes")setTimeout(()=>openNotificationSettings(),0);
   if(page==="cobrancas")loadCobrancas().then(renderCobrancas);
-  $("page-title").textContent={dashboard:"Dashboard",clientes:"Clientes",materiais:"Materiais","lista-materiais":"Lista de Materiais",servicos:"Serviços",estoque:"Estoque","reposicao-estoque":"Reposição de Estoque",orcamentos:"Orçamentos",os:"Ordens de Serviço",agenda:"Agenda",financeiro:"Financeiro",tecnicos:"Técnicos",fornecedores:"Fornecedores",compras:"Compras",relatorios:"Relatórios",recibos:"Recibos",cobrancas:"Cobranças","notas-fiscais":"Notas Fiscais",cargos:"Cargos e Permissões","admin-plataforma":"Empresas e Licenças","catalogo-base":"Banco de Dados Padrão",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",usuarios:"Usuários",configuracoes:"Configurações"}[page];
+  $("page-title").textContent={dashboard:"Dashboard",clientes:"Clientes",materiais:"Materiais","lista-materiais":"Lista de Materiais",servicos:"Serviços",estoque:"Estoque","reposicao-estoque":"Reposição de Estoque",orcamentos:"Orçamentos",os:"Ordens de Serviço",agenda:"Agenda",financeiro:"Financeiro",tecnicos:"Técnicos",fornecedores:"Fornecedores",compras:"Compras",relatorios:"Relatórios",recibos:"Recibos",cobrancas:"Cobranças","notas-fiscais":"Notas Fiscais",cargos:"Cargos e Permissões","admin-plataforma":"Administração da Plataforma","admin-manutencao":"Manutenção geral","admin-avisos":"Avisos de manutenção","admin-chamados":"Chamados de suporte","admin-empresas":"Empresas e Licenças","catalogo-base":"Banco de Dados Padrão","suporte":"Suporte",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",usuarios:"Usuários",configuracoes:"Configurações"}[page];
   renderCurrent();$("sidebar").classList.remove("open");
 }
 
@@ -978,7 +979,7 @@ async function v054PresencePulse(){
  if(!currentSession?.user||document.visibilityState!=="visible")return;
  try{await sb.functions.invoke("core-orca-admin-users",{body:{action:"presence-heartbeat-v054"}})}catch(e){console.warn("Presença:",e)}
 }
-setInterval(()=>{v054PresencePulse();monitorSingleSession();maintenancePoll();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-plataforma"){refreshV054AdminStats();maintenanceAdminRefresh()}},15000);
+setInterval(()=>{v054PresencePulse();monitorSingleSession();maintenancePoll();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-empresas"){refreshV054AdminStats()}else if(currentUserProfile?.is_platform_admin&&["admin-manutencao","admin-avisos"].includes(currentPage)){maintenanceAdminRefresh()}else if(currentUserProfile?.is_platform_admin&&currentPage==="admin-chamados"){supportLoadAdminTickets()}},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")v054PresencePulse()});
 
 function renderCargos(){const q=$("cargo-search").value,rows=cargos.filter(c=>smartSearch(c,q));$("cargos-table").innerHTML=rows.map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.descricao||"-")}</td><td>${Object.keys(c.permissoes||{}).filter(k=>c.permissoes[k]?.read||c.permissoes[k]===true).map(statusLabel).join(", ")||"Sem acesso"}</td><td><button class="action-btn" onclick="cargoForm(cargos.find(x=>x.id==='${c.id}'))">Editar</button></td></tr>`).join("")||'<tr><td colspan="4">Nenhum cargo personalizado.</td></tr>'}
@@ -1922,24 +1923,29 @@ async function loadMateriaisEmpresasAdmin(){
    materiaisEmpresasAdmin=all;renderMateriaisEmpresasAdmin();
  }catch(error){console.error("Materiais das empresas:",error);toast("Erro ao consultar materiais das empresas: "+error.message)}
 }
+const catalogPageState={base:1,empresas:1,size:30};
+function catalogPaginate(rows,type,tbodyId,paginationId,renderRow,cols){
+ const page=catalogPageState[type],size=catalogPageState.size,total=rows.length,pages=Math.max(1,Math.ceil(total/size));
+ catalogPageState[type]=Math.min(page,pages);
+ const visible=rows.slice((catalogPageState[type]-1)*size,catalogPageState[type]*size);
+ const tbody=$(tbodyId);if(tbody)tbody.innerHTML=visible.map(renderRow).join("")||`<tr><td colspan="${cols}">Nenhum material encontrado.</td></tr>`;
+ const box=$(paginationId);if(box){box.querySelector("span").textContent=`${total.toLocaleString("pt-BR")} materiais · Página ${catalogPageState[type]} de ${pages}`;box.querySelector("[data-page-prev]").disabled=catalogPageState[type]<=1;box.querySelector("[data-page-next]").disabled=catalogPageState[type]>=pages;}
+}
 function renderCatalogoBase(){
  if(!currentUserProfile?.is_platform_admin)return;
- const t=$("catalogo-table");if(!t)return;
  const n=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- const q=n($("catalogo-busca")?.value);
- const rows=catalogoBase.filter(x=>!q||n([x.codigo,x.descricao,x.categoria,x.subcategoria,x.fabricante,x.modelo,x.especificacao].join(" ")).includes(q));
- t.innerHTML=rows.map(x=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.descricao)}</td><td>${esc(x.categoria||"")}</td><td>${esc(x.unidade||"")}</td><td>${esc(x.fabricante||"")}</td><td><div class="action-group"><button class="action-btn" onclick="catalogoForm(catalogoBase.find(y=>y.id==='${x.id}'))">Editar padrão</button><button class="action-btn danger" onclick="deleteCatalogoItem('${x.id}')">Excluir padrão</button></div></td></tr>`).join("")||'<tr><td colspan="6">Nenhum material no banco padrão.</td></tr>';
+ const q=n($("catalogo-busca")?.value),cat=$("catalogo-categoria-filter")?.value||"";
+ const cats=[...new Set(catalogoBase.map(x=>x.categoria).filter(Boolean))].sort();const sel=$("catalogo-categoria-filter");if(sel){const old=sel.value;sel.innerHTML='<option value="">Todas as categorias</option>'+cats.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");sel.value=old;}
+ const rows=catalogoBase.filter(x=>(!cat||x.categoria===cat)&&(!q||n([x.codigo,x.descricao,x.categoria,x.subcategoria,x.fabricante,x.modelo,x.especificacao].join(" ")).includes(q)));
+ catalogPaginate(rows,"base","catalogo-table","catalogo-pagination",x=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.descricao)}</td><td>${esc(x.categoria||"")}</td><td>${esc(x.unidade||"")}</td><td>${esc(x.fabricante||"")}</td><td><div class="action-group"><button class="action-btn" onclick="catalogoForm(catalogoBase.find(y=>y.id==='${x.id}'))">Editar padrão</button><button class="action-btn danger" onclick="deleteCatalogoItem('${x.id}')">Excluir padrão</button></div></td></tr>`,6);
 }
 function renderMateriaisEmpresasAdmin(){
  if(!currentUserProfile?.is_platform_admin)return;
- const t=$("catalogo-empresas-table");if(!t)return;
  const n=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- const q=n($("catalogo-empresas-busca")?.value);
- const rows=materiaisEmpresasAdmin.filter(x=>!q||n([x.empresa_nome,x.codigo,x.nome,x.descricao,x.categoria,x.fabricante,x.unidade].join(" ")).includes(q));
- t.innerHTML=rows.map(x=>{
-   const code=String(x.codigo||"").trim();const effectiveCode=code||("EMP-"+String(x.id).replaceAll("-","").slice(0,12).toUpperCase());const exists=catalogoBase.some(c=>String(c.codigo||"").trim().toLowerCase()===effectiveCode.toLowerCase());
-   return `<tr><td>${esc(x.empresa_nome||"Empresa não identificada")}</td><td>${esc(code||"(sem código)")}</td><td><b>${esc(x.nome)}</b><br><small class="muted">${esc(x.descricao||"")}</small></td><td>${esc(x.categoria||"")}</td><td>${esc(x.fabricante||"")}</td><td>${esc(x.unidade||"")}</td><td>${exists?'<span class="muted">Código já existe no padrão</span>':`<button class="action-btn" onclick="importarMaterialEmpresaParaBase('${x.id}')">Importar para padrão</button>`}</td></tr>`;
- }).join("")||'<tr><td colspan="7">Nenhum material cadastrado pelas empresas.</td></tr>';
+ const q=n($("catalogo-empresas-busca")?.value),empresaFilter=$("catalogo-empresa-filter")?.value||"",existFilter=$("catalogo-empresa-status-filter")?.value||"";
+ const companies=[...new Set(materiaisEmpresasAdmin.map(x=>x.empresa_nome).filter(Boolean))].sort();const es=$("catalogo-empresa-filter");if(es){const old=es.value;es.innerHTML='<option value="">Todas as empresas</option>'+companies.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");es.value=old;}
+ const rows=materiaisEmpresasAdmin.filter(x=>{const code=String(x.codigo||"").trim()||("EMP-"+String(x.id).replaceAll("-","").slice(0,12).toUpperCase());const exists=catalogoBase.some(c=>String(c.codigo||"").trim().toLowerCase()===code.toLowerCase());return (!empresaFilter||x.empresa_nome===empresaFilter)&&(!existFilter||(existFilter==="existe"?exists:!exists))&&(!q||n([x.empresa_nome,x.codigo,x.nome,x.descricao,x.categoria,x.fabricante,x.unidade].join(" ")).includes(q));});
+ catalogPaginate(rows,"empresas","catalogo-empresas-table","catalogo-empresas-pagination",x=>{const code=String(x.codigo||"").trim();const effectiveCode=code||("EMP-"+String(x.id).replaceAll("-","").slice(0,12).toUpperCase());const exists=catalogoBase.some(c=>String(c.codigo||"").trim().toLowerCase()===effectiveCode.toLowerCase());return `<tr><td>${esc(x.empresa_nome||"Empresa não identificada")}</td><td>${esc(code||"(sem código)")}</td><td><b>${esc(x.nome)}</b><br><small class="muted">${esc(x.descricao||"")}</small></td><td>${esc(x.categoria||"")}</td><td>${esc(x.fabricante||"")}</td><td>${esc(x.unidade||"")}</td><td>${exists?'<span class="muted">Código já existe no padrão</span>':`<button class="action-btn" onclick="importarMaterialEmpresaParaBase('${x.id}')">Importar para padrão</button>`}</td></tr>`},7);
 }
 async function catalogoAdminRefresh(){
  if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
@@ -2321,3 +2327,46 @@ setTimeout(()=>{const binds={
 },50);
 
  document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab)};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(!can("configuracoes","write"))return toast("Sem permissão.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id):await sb.from("empresa_config").insert({...obj,empresa_id:currentUserProfile.empresa_id});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});
+
+
+/* V067 — Chamados de suporte com anexos privados */
+const SUPPORT_BUCKET="core-orca-support";
+let supportUserTickets=[],supportAdminTickets=[],supportActiveUserTicket=null,supportActiveAdminTicket=null;
+const supportStatusLabel={aberto:"Aberto",em_atendimento:"Em atendimento",aguardando_usuario:"Aguardando usuário",resolvido:"Resolvido"};
+function supportIsAdmin(){return isAuthorizedPlatformAdmin()}
+function supportSafeDate(v){return v?new Date(v).toLocaleString("pt-BR"):""}
+function supportStatus(s){return `<span class="support-status ${esc(s)}">${esc(supportStatusLabel[s]||s)}</span>`}
+async function supportUploadFiles(ticketId,files){const out=[];for(const file of [...(files||[])]){if(!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type))throw new Error("Anexe imagens PNG, JPG, WEBP ou GIF.");if(file.size>8*1024*1024)throw new Error("Cada print deve ter no máximo 8 MB.");const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${currentSession.user.id}/${ticketId}/${crypto.randomUUID()}.${ext}`;const {error}=await sb.storage.from(SUPPORT_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;out.push({path,name:file.name,mime:file.type,size:file.size});}return out}
+async function supportCreateTicket(){
+ if(!currentSession?.user?.id)return toast("Entre no sistema para abrir um chamado.");
+ const subject=$("support-ticket-subject")?.value.trim(),message=$("support-ticket-message")?.value.trim(),files=$("support-ticket-files")?.files;
+ if(!subject||!message)return toast("Informe o assunto e descreva sua solicitação.");
+ const payload={user_id:currentSession.user.id,empresa_id:currentUserProfile?.empresa_id||null,user_email:currentSession.user.email||"",user_name:currentUserProfile?.nome||currentSession.user.email||"Usuário",subject,status:"aberto"};
+ const {data,error}=await sb.from("core_orca_support_tickets").insert(payload).select().single();if(error)return toast("Não foi possível abrir o chamado: "+error.message);
+ try{const attachments=await supportUploadFiles(data.id,files);const ins=await sb.from("core_orca_support_messages").insert({ticket_id:data.id,sender_id:currentSession.user.id,sender_name:payload.user_name,sender_role:"usuario",message,attachments});if(ins.error)throw ins.error;
+   // Mantém a primeira mensagem no ticket como resumo; a conversa é registrada na tabela de mensagens.
+   closeModal();await supportLoadUserTickets();await supportOpenUserTicket(data.id);toast("Chamado aberto. O suporte poderá responder por aqui.");
+ }catch(e){console.error(e);toast("O chamado foi criado, mas houve falha ao salvar mensagem/anexos: "+e.message)}
+}
+function supportOpenNewTicket(){openModal("Novo chamado de suporte",`<form id="support-new-form"><label>Assunto<input id="support-ticket-subject" maxlength="140" required placeholder="Ex.: Erro ao gerar orçamento"></label><label>Descreva o problema<textarea id="support-ticket-message" rows="5" maxlength="5000" required placeholder="Explique o que aconteceu e como reproduzir o problema..."></textarea></label><label>Prints / imagens<input id="support-ticket-files" type="file" accept="image/*" multiple></label><p class="muted small">Até 8 MB por imagem. Os anexos ficam privados e visíveis somente ao usuário do chamado e ao administrador da plataforma.</p><div class="modal-actions"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary">Enviar chamado</button></div></form>`);$("support-new-form").onsubmit=e=>{e.preventDefault();supportCreateTicket()}}
+async function supportLoadUserTickets(){if(!currentSession?.user?.id)return;const {data,error}=await sb.from("core_orca_support_tickets").select("id,subject,status,created_at,updated_at").eq("user_id",currentSession.user.id).order("updated_at",{ascending:false});if(error){console.warn("Chamados do usuário:",error.message);$("support-user-tickets").innerHTML='<p class="muted">Não foi possível carregar os chamados. Verifique se a estrutura de suporte foi instalada no Supabase.</p>';return}supportUserTickets=data||[];const el=$("support-user-tickets");if(el)el.innerHTML=supportUserTickets.map(t=>`<button type="button" class="support-ticket-item ${supportActiveUserTicket===t.id?'active':''}" onclick="supportOpenUserTicket('${t.id}')"><strong>${esc(t.subject)}</strong><small>${supportStatus(t.status)} · ${supportSafeDate(t.updated_at||t.created_at)}</small></button>`).join("")||'<p class="muted">Você ainda não abriu chamados.</p>'}
+async function supportRenderMessages(ticketId,targetId,adminMode){const target=$(targetId);if(!target)return;const {data,error}=await sb.from("core_orca_support_messages").select("*").eq("ticket_id",ticketId).order("created_at");if(error){target.innerHTML=`<p class="error">Erro ao carregar conversa: ${esc(error.message)}</p>`;return}const msgs=data||[];const messageHtml=await Promise.all(msgs.map(async m=>{let imgs="";for(const a of (m.attachments||[])){const {data:u}=await sb.storage.from(SUPPORT_BUCKET).createSignedUrl(a.path,3600);if(u?.signedUrl)imgs+=`<a href="${u.signedUrl}" target="_blank" rel="noopener"><img src="${u.signedUrl}" alt="${esc(a.name||'Anexo')}" loading="lazy"></a>`}return `<article class="support-message ${m.sender_id===currentSession.user.id?'mine':''}"><b>${esc(m.sender_name||'Usuário')}</b><div>${esc(m.message||'').replace(/\n/g,'<br>')}</div>${imgs}<small>${supportSafeDate(m.created_at)}</small></article>`}));
+ const t=adminMode?supportActiveAdminTicket:supportActiveUserTicket;const canReply=(adminMode||t?.status!=="resolvido");target.innerHTML=`<div class="support-chat"><div class="support-chat-head"><b>${esc(t?.subject||'Chamado')}</b><div>${supportStatus(t?.status||'aberto')} ${adminMode?`<span class="muted">· ${esc(t?.user_name||'')} · ${esc(t?.user_email||'')}</span>`:''}</div></div><div class="support-messages">${messageHtml.join('')||'<p class="muted">Nenhuma mensagem.</p>'}</div>${canReply?`<form class="support-reply" id="${adminMode?'support-admin-reply-form':'support-user-reply-form'}"><textarea id="${adminMode?'support-admin-reply':'support-user-reply'}" required maxlength="5000" placeholder="Escreva sua mensagem..."></textarea><div class="toolbar"><input id="${adminMode?'support-admin-files':'support-user-files'}" type="file" accept="image/*" multiple><button class="btn primary">Enviar resposta</button>${adminMode?`<select id="support-admin-new-status"><option value="em_atendimento">Em atendimento</option><option value="aguardando_usuario">Aguardando usuário</option><option value="resolvido">Resolvido</option><option value="aberto">Aberto</option></select>`:''}</div></form>`:'<p class="muted">Chamado resolvido. Abra um novo chamado se precisar de mais ajuda.</p>'}</div>`;
+ const form=$(adminMode?'support-admin-reply-form':'support-user-reply-form');if(form)form.onsubmit=e=>{e.preventDefault();supportSendReply(ticketId,adminMode)};
+}
+async function supportSendReply(ticketId,adminMode){const field=$(adminMode?'support-admin-reply':'support-user-reply'),fileInput=$(adminMode?'support-admin-files':'support-user-files');const message=field?.value.trim();if(!message)return;const files=fileInput?.files;try{const attachments=await supportUploadFiles(ticketId,files);const senderName=adminMode?'Suporte Core-Orça':(currentUserProfile?.nome||currentSession.user.email);const {error}=await sb.from("core_orca_support_messages").insert({ticket_id:ticketId,sender_id:currentSession.user.id,sender_name:senderName,sender_role:adminMode?'admin':'usuario',message,attachments});if(error)throw error;if(adminMode){const status=$("support-admin-new-status")?.value||"em_atendimento";const up=await sb.from("core_orca_support_tickets").update({status,updated_at:new Date().toISOString()}).eq("id",ticketId);if(up.error)throw up.error;await supportLoadAdminTickets();}else{await supportLoadUserTickets();}await (adminMode?supportOpenAdminTicket(ticketId):supportOpenUserTicket(ticketId));toast("Resposta enviada.")}catch(e){console.error(e);toast("Erro ao enviar resposta: "+e.message)}}
+async function supportOpenUserTicket(id){supportActiveUserTicket=supportUserTickets.find(t=>t.id===id)||supportActiveUserTicket;if(!supportActiveUserTicket){const {data}=await sb.from("core_orca_support_tickets").select("*").eq("id",id).single();supportActiveUserTicket=data}await supportLoadUserTickets();await supportRenderMessages(id,"support-user-chat",false)}
+async function supportLoadAdminTickets(){if(!supportIsAdmin())return;const {data,error}=await sb.from("core_orca_support_tickets").select("*").order("updated_at",{ascending:false});if(error){console.warn("Chamados do suporte:",error.message);$("support-admin-tickets").innerHTML='<p class="muted">Não foi possível carregar. Verifique se o SQL de suporte foi aplicado.</p>';return}supportAdminTickets=data||[];supportRenderAdminList()}
+function supportRenderAdminList(){const q=String($("support-admin-search")?.value||'').toLowerCase(),st=$("support-admin-status")?.value||'';const rows=supportAdminTickets.filter(t=>(!st||t.status===st)&&(!q||[t.subject,t.user_name,t.user_email,t.empresa_nome].join(' ').toLowerCase().includes(q)));const el=$("support-admin-tickets");if(el)el.innerHTML=rows.map(t=>`<button type="button" class="support-ticket-item ${supportActiveAdminTicket?.id===t.id?'active':''}" onclick="supportOpenAdminTicket('${t.id}')"><strong>${esc(t.subject)}</strong><small>${esc(t.user_name||t.user_email||'Usuário')} · ${supportStatus(t.status)}<br>${supportSafeDate(t.updated_at||t.created_at)}</small></button>`).join('')||'<p class="muted">Nenhum chamado encontrado.</p>'}
+async function supportOpenAdminTicket(id){if(!supportIsAdmin())return;supportActiveAdminTicket=supportAdminTickets.find(t=>t.id===id);if(!supportActiveAdminTicket){const {data}=await sb.from("core_orca_support_tickets").select("*").eq("id",id).single();supportActiveAdminTicket=data}supportRenderAdminList();await supportRenderMessages(id,"support-admin-chat",true)}
+$("support-new-ticket")?.addEventListener("click",supportOpenNewTicket);
+$("support-admin-refresh")?.addEventListener("click",supportLoadAdminTickets);
+$("support-admin-search")?.addEventListener("input",supportRenderAdminList);
+$("support-admin-status")?.addEventListener("change",supportRenderAdminList);
+$("catalogo-busca")?.addEventListener("input",()=>{catalogPageState.base=1;renderCatalogoBase()});
+$("catalogo-categoria-filter")?.addEventListener("change",()=>{catalogPageState.base=1;renderCatalogoBase()});
+$("catalogo-empresas-busca")?.addEventListener("input",()=>{catalogPageState.empresas=1;renderMateriaisEmpresasAdmin()});
+$("catalogo-empresa-filter")?.addEventListener("change",()=>{catalogPageState.empresas=1;renderMateriaisEmpresasAdmin()});
+$("catalogo-empresa-status-filter")?.addEventListener("change",()=>{catalogPageState.empresas=1;renderMateriaisEmpresasAdmin()});
+$("catalogo-pagination")?.addEventListener("click",e=>{if(e.target.matches('[data-page-prev]'))catalogPageState.base=Math.max(1,catalogPageState.base-1);if(e.target.matches('[data-page-next]'))catalogPageState.base++;renderCatalogoBase()});
+$("catalogo-empresas-pagination")?.addEventListener("click",e=>{if(e.target.matches('[data-page-prev]'))catalogPageState.empresas=Math.max(1,catalogPageState.empresas-1);if(e.target.matches('[data-page-next]'))catalogPageState.empresas++;renderMateriaisEmpresasAdmin()});

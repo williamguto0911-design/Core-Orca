@@ -263,7 +263,7 @@ function renderCurrent(){
   if(currentPage==="cobrancas")renderCobrancas();
  if(currentPage==="notas-fiscais")fiscalLoad();
   if(currentPage==="cargos")renderCargos();
-  if(currentPage==="admin-plataforma" && currentUserProfile?.is_platform_admin){renderSaasAdmin();refreshV054AdminStats();maintenanceAdminRefresh()}
+  if(currentPage==="admin-plataforma" && isAuthorizedPlatformAdmin()){renderSaasAdmin();refreshV054AdminStats();maintenanceAdminRefresh()}
   if(currentPage==="catalogo-base"){renderCatalogoBase()}
   if(currentPage==="unifilar")renderUnifilar();
   if(currentPage==="levantamento")levInit();
@@ -350,7 +350,7 @@ async function loadRecibos(){const {data,error}=await sb.from("recibos").select(
 async function loadListasMateriais(){const {data,error}=await sb.from("listas_materiais").select("*,clientes(nome),orcamentos(numero),recibos!listas_materiais_recibo_id_fkey(numero),ordens_servico(numero),lista_materiais_itens(id)").order("created_at",{ascending:false});if(error){listasMateriais=[];console.warn("Listas de materiais:",error.message);return}listasMateriais=data||[]}
 async function loadCargos(){const {data,error}=await sb.from("cargos").select("*").order("nome");if(error){cargos=[];return}cargos=data||[]}
 async function loadSaasAdmin(){
- if(!currentUserProfile?.is_platform_admin){empresasSaas=[];return}
+ if(!isAuthorizedPlatformAdmin()){empresasSaas=[];return}
  const [{data,error},{data:mods,error:me}]=await Promise.all([sb.rpc("admin_list_empresas"),sb.rpc("admin_get_empresa_modulos_v040")]);
  if(error){empresasSaas=[];return}
  const mm=Object.fromEntries((mods||[]).map(x=>[x.empresa_id,x.modulos||{}]));empresasSaas=(data||[]).map(x=>({...x,modulos_ativos:mm[x.id]||{}}));if(me)console.warn("Módulos:",me.message)
@@ -427,8 +427,23 @@ function can(module,action="read"){
  const p=currentUserProfile?.permissions||{};
  return p[module]===true || p[module]?.[action]===true || p[module]?.all===true;
 }
+function isAuthorizedPlatformAdmin(){
+ const email=String(currentSession?.user?.email||"").trim().toLowerCase();
+ return email===PLATFORM_ADMIN_EMAIL &&
+        currentUserProfile?.is_platform_admin===true;
+}
+
 function applyPermissions(){
- const platform=!!currentUserProfile?.is_platform_admin;
+ const platform=isAuthorizedPlatformAdmin();
+ if(!platform){
+   document.querySelectorAll(".platform-only").forEach(el=>el.classList.add("hidden"));
+   if(["admin-plataforma","catalogo-base"].includes(currentPage)){
+     currentPage="dashboard";
+     document.querySelectorAll(".page").forEach(el=>el.classList.add("hidden"));
+     $("page-dashboard")?.classList.remove("hidden");
+     if($("page-title"))$("page-title").textContent="Dashboard";
+   }
+ }
  const manager=currentUserProfile?.tipo==="gerente";
  const noAccess=!platform && (!currentUserProfile?.empresa_id || currentUserProfile?.tipo==="sem_acesso");
 
@@ -484,8 +499,8 @@ function renderDashboard(){
   renderAlerts();
 }
 function navigate(page){
- if(["admin-plataforma","catalogo-base"].includes(page) && !currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
- if(page==="catalogo-base" && !currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ if(["admin-plataforma","catalogo-base"].includes(page) && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ if(page==="catalogo-base" && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
  if(page==="notas-fiscais" && currentUserProfile?.tipo!=="gerente")return toast("Sem permissão.");
   if(!currentUserProfile?.is_platform_admin && (!commercialModuleEnabled(commercialPageKey(page)) || !commercialModuleEnabled(({cobrancas:"financeiro","reposicao-estoque":"estoque",levantamento:"unifilar"})[page]||commercialPageKey(page))))return toast("Módulo não contratado.");
   currentPage=page;document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));$("page-"+page).classList.remove("hidden");

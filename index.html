@@ -266,6 +266,21 @@
       </section>
 
       <section id="page-admin-plataforma" class="page hidden platform-only">
+        <div class="panel maintenance-admin-panel">
+          <div class="panel-head"><div><h3>Manutenção geral do sistema</h3><p class="muted">Controle a disponibilidade do Core-Orça para todas as empresas. O Administrador da Plataforma permanece com acesso.</p></div><span id="maintenance-status-badge" class="maintenance-status-badge">Consultando...</span></div>
+          <div id="maintenance-admin-status" class="maintenance-admin-status">Carregando estado da manutenção...</div>
+          <div class="toolbar maintenance-actions"><button type="button" id="maintenance-enable" class="btn danger">Ativar manutenção geral</button><button type="button" id="maintenance-disable" class="btn secondary">Desativar manutenção</button><button type="button" id="maintenance-refresh" class="btn secondary">Atualizar estado</button></div>
+          <p class="muted small">A ativação bloqueia o uso da aplicação para usuários de empresas, inclusive sessões já abertas, após a próxima verificação automática (até 15 segundos).</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Avisos de manutenções futuras</h3><p class="muted">Cadastre comunicados com data e horário. O aviso não ativa automaticamente o bloqueio geral.</p></div></div>
+          <form id="maintenance-notice-form" class="maintenance-notice-form">
+            <div class="form-grid"><label class="span-2">Título do aviso*<input id="maintenance-notice-title" maxlength="120" required placeholder="Ex.: Atualização programada do sistema"></label><label>Início previsto*<input id="maintenance-notice-start" type="datetime-local" required></label><label>Término previsto<input id="maintenance-notice-end" type="datetime-local"></label><label>Exibir aviso a partir de (horas antes)<input id="maintenance-notice-lead" type="number" min="0" max="720" value="24"></label><label class="span-2">Mensagem<textarea id="maintenance-notice-message" rows="3" maxlength="1000" placeholder="Descreva o impacto e as orientações aos usuários."></textarea></label></div>
+            <div class="modal-actions"><button class="btn primary" type="submit">Salvar aviso</button><button class="btn secondary" type="button" id="maintenance-notice-cancel" hidden>Cancelar edição</button></div>
+          </form>
+          <div class="table-wrap"><table><thead><tr><th>Aviso</th><th>Início</th><th>Término</th><th>Antecedência</th><th>Status</th><th>Ações</th></tr></thead><tbody id="maintenance-notices-table"><tr><td colspan="6">Carregando avisos...</td></tr></tbody></table></div>
+        </div>
+      </section>
         <div class="panel">
           <div class="panel-head"><div><h3>Empresas e Licenças</h3><p class="muted">Administração comercial do Core-Orça: cadastre empresas, defina licenças, validade e situação de acesso. Os dados internos de cada empresa permanecem isolados.</p></div><button id="nova-empresa-saas" class="btn primary">+ Empresa</button></div>
           <div class="saas-owner-card">
@@ -360,6 +375,9 @@
 </main>
   </div>
 
+  <section id="maintenance-screen" class="maintenance-screen hidden" role="alert" aria-live="assertive">
+    <div class="maintenance-card"><div class="maintenance-symbol">⚙</div><p class="maintenance-kicker">CORE-ORÇA</p><h1>Sistema em manutenção</h1><p id="maintenance-screen-message">Estamos realizando uma manutenção no sistema. Tente novamente em alguns instantes.</p><p id="maintenance-screen-updated" class="muted"></p><button type="button" class="btn secondary" id="maintenance-screen-retry">Verificar novamente</button></div>
+  </section>
   <div id="modal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head"><h3 id="modal-title"></h3><button id="modal-close" class="icon-btn">✕</button></div>

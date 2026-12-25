@@ -1,4 +1,4 @@
-/* Core Orça V061 — Edição completa de Ordens de Serviço */
+/* Core Orça V062 — manutenção geral e avisos programados */
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
@@ -10,6 +10,7 @@ let clientes=[], materiais=[], servicos=[], orcamentos=[], ordens=[], agenda=[],
 let editorItens=[];
 let listaMaterialItens=[];
 let singleSessionClaimed=false;
+let maintenanceActive=false, maintenancePollBusy=false, maintenanceNotices=[], maintenanceNoticeEditingId=null;
 let companyModules={};
 let unifilarDoc={id:null,nome:"Novo esquema",vinculo_tipo:"",vinculo_id:null,elementos:[],conexoes:[],materiais:[]};
 let unifilarSelected=null,unifilarConnectFrom=null;
@@ -103,7 +104,49 @@ async function init(){
   if(session) await showApp(session); else showLogin();
   sb.auth.onAuthStateChange(async(event,session)=>{if(event==="PASSWORD_RECOVERY"&&session){currentSession=session;showRecoveryPasswordForm();return}if(session)await showApp(session);else showLogin()});
 }
-function showLogin(){$("login-screen").classList.remove("hidden");$("app").classList.add("hidden")}
+function showLogin(){$("login-screen").classList.remove("hidden");$("app").classList.add("hidden");$("maintenance-screen")?.classList.add("hidden")}
+function showMaintenanceScreen(status){
+ maintenanceActive=true;
+ $("login-screen")?.classList.add("hidden");$("app")?.classList.add("hidden");
+ const screen=$("maintenance-screen");if(!screen)return;
+ $("maintenance-screen-message").textContent=status?.message||"Estamos realizando uma manutenção no sistema. Tente novamente em alguns instantes.";
+ $("maintenance-screen-updated").textContent=status?.updated_at?`Última atualização: ${new Date(status.updated_at).toLocaleString("pt-BR")}`:"";
+ screen.classList.remove("hidden");
+}
+async function fetchMaintenanceStatus(){
+ const {data,error}=await sb.rpc("core_orca_maintenance_status");
+ if(error)throw error;
+ return data||{active:false};
+}
+async function enforceMaintenanceGate(){
+ if(!currentSession?.user?.id)return true;
+ await loadCurrentProfile(currentSession.user);
+ if(currentUserProfile?.is_platform_admin){maintenanceActive=false;$("maintenance-screen")?.classList.add("hidden");return true}
+ const status=await fetchMaintenanceStatus();
+ if(status.active){showMaintenanceScreen(status);return false}
+ maintenanceActive=false;$("maintenance-screen")?.classList.add("hidden");return true;
+}
+async function maintenancePoll(){
+ if(maintenancePollBusy||!currentSession?.user?.id||document.visibilityState!=="visible")return;
+ maintenancePollBusy=true;
+ try{
+   if(currentUserProfile?.is_platform_admin)return;
+   const status=await fetchMaintenanceStatus();
+   if(status.active){showMaintenanceScreen(status);return}
+   if(maintenanceActive){maintenanceActive=false;$("maintenance-screen")?.classList.add("hidden");await showApp(currentSession)}
+   else if(!$("app").classList.contains("hidden")){await renderMaintenanceNotices(status)}
+ }catch(error){console.warn("Verificação de manutenção:",error)}
+ finally{maintenancePollBusy=false}
+}
+async function renderMaintenanceNotices(status=null){
+ if(currentUserProfile?.is_platform_admin)return;
+ try{const {data,error}=await sb.rpc("core_orca_list_maintenance_notices");if(error)throw error;
+   const now=Date.now();const notices=(data||[]).filter(n=>{const start=new Date(n.starts_at).getTime(),end=n.ends_at?new Date(n.ends_at).getTime():Infinity;return now>=start-Number(n.lead_hours||0)*3600000&&now<=end});
+   document.getElementById("maintenance-user-notices")?.remove();if(!notices.length)return;
+   const el=document.createElement("div");el.id="maintenance-user-notices";el.className="maintenance-user-notices";
+   el.innerHTML=notices.map(n=>`<article><b>${esc(n.title)}</b><span>${esc(n.message||"Manutenção programada.")}</span><small>Início previsto: ${new Date(n.starts_at).toLocaleString("pt-BR")}${n.ends_at?" · Término: "+new Date(n.ends_at).toLocaleString("pt-BR"):""}</small></article>`).join("");document.body.appendChild(el);
+ }catch(error){console.warn("Avisos de manutenção:",error)}
+}
 async function showApp(session){
  currentSession=session;
  if(!singleSessionClaimed){
@@ -126,6 +169,7 @@ async function showApp(session){
  $("user-email").textContent=session.user.email||"";
  await loadCurrentProfile(session.user);
  if(!currentUserProfile?.is_platform_admin){
+   try{const maintenance=await fetchMaintenanceStatus();if(maintenance.active){showMaintenanceScreen(maintenance);return}}catch(error){console.error("Estado da manutenção não pôde ser consultado:",error);showLogin();const box=$("login-error");if(box)box.textContent="Não foi possível verificar a disponibilidade do sistema. Tente novamente.";return}
    const licenseOk=await validateCompanyLicense();
    if(!licenseOk)return;
  }
@@ -134,6 +178,7 @@ async function showApp(session){
  v054PresencePulse();
  await refreshAll();
  await showLicenseExpiryNotice();
+ await renderMaintenanceNotices();
 }
 
 async function getCompanyLicenseStatus(){
@@ -217,7 +262,7 @@ function renderCurrent(){
   if(currentPage==="cobrancas")renderCobrancas();
  if(currentPage==="notas-fiscais")fiscalLoad();
   if(currentPage==="cargos")renderCargos();
-  if(currentPage==="admin-plataforma"){renderSaasAdmin();refreshV054AdminStats()}
+  if(currentPage==="admin-plataforma"){renderSaasAdmin();refreshV054AdminStats();maintenanceAdminRefresh()}
   if(currentPage==="catalogo-base"){renderCatalogoBase()}
   if(currentPage==="unifilar")renderUnifilar();
   if(currentPage==="levantamento")levInit();
@@ -848,6 +893,44 @@ const commercialModules=["dashboard",...permissionModules.filter(x=>x!=="admin_p
 const moduleLabels={notas_fiscais:"Notas Fiscais",dashboard:"Dashboard",reposicao_estoque:"Reposição de Estoque",cobrancas:"Cobranças",importar_catalogo:"Permitir importar banco de dados padrão",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",os:"Ordens de Serviço",cargos:"Cargos e Permissões"};
 const commercialPageKey=p=>({"notas-fiscais":"notas_fiscais","lista-materiais":"lista_materiais","reposicao-estoque":"reposicao_estoque"}[p]||p);
 let v054AdminStats={};
+async function maintenanceAdminRefresh(){
+ if(!currentUserProfile?.is_platform_admin)return;
+ try{const [statusResult,noticeResult]=await Promise.all([sb.rpc("core_orca_maintenance_status"),sb.rpc("core_orca_list_maintenance_notices")]);
+   if(statusResult.error)throw statusResult.error;if(noticeResult.error)throw noticeResult.error;
+   const st=statusResult.data||{active:false};maintenanceNotices=noticeResult.data||[];
+   $("maintenance-status-badge").textContent=st.active?"MANUTENÇÃO ATIVA":"SISTEMA DISPONÍVEL";$("maintenance-status-badge").classList.toggle("active",!!st.active);
+   $("maintenance-admin-status").textContent=st.active?`Bloqueio geral ativo desde ${st.updated_at?new Date(st.updated_at).toLocaleString("pt-BR"):"data não informada"}. ${st.message||""}`:"O sistema está liberado para todas as empresas.";
+   $("maintenance-enable").disabled=!!st.active;$("maintenance-disable").disabled=!st.active;
+   renderMaintenanceNoticesAdmin();
+ }catch(error){$("maintenance-admin-status").textContent="Não foi possível consultar a manutenção. Verifique se o SQL de manutenção foi aplicado.";console.error("Admin manutenção:",error)}
+}
+async function maintenanceSetActive(active){
+ if(!currentUserProfile?.is_platform_admin)return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ const confirmation=active?"Ativar a manutenção geral? Todos os usuários das empresas serão bloqueados, inclusive sessões abertas.":"Desativar a manutenção geral e liberar o acesso de todas as empresas?";
+ if(!confirm(confirmation))return;
+ const message=active?(window.prompt("Mensagem exibida aos usuários durante a manutenção:","Estamos realizando uma manutenção programada. Tente novamente em alguns instantes.")||"Sistema temporariamente em manutenção."):null;
+ const {data,error}=await sb.rpc("core_orca_set_maintenance",{p_active:active,p_message:message});
+ if(error)return toast("Falha ao alterar manutenção: "+error.message);
+ await maintenanceAdminRefresh();toast(active?"Manutenção geral ativada.":"Manutenção geral desativada.");
+}
+function renderMaintenanceNoticesAdmin(){
+ const tbody=$("maintenance-notices-table");if(!tbody)return;
+ tbody.innerHTML=maintenanceNotices.map(n=>`<tr><td><b>${esc(n.title)}</b><br><small>${esc(n.message||"")}</small></td><td>${new Date(n.starts_at).toLocaleString("pt-BR")}</td><td>${n.ends_at?new Date(n.ends_at).toLocaleString("pt-BR"):"—"}</td><td>${Number(n.lead_hours||0)} h</td><td>${new Date(n.starts_at)>new Date()?"Programado":(n.ends_at&&new Date(n.ends_at)<new Date()?"Encerrado":"Em andamento")}</td><td><button class="action-btn" onclick="maintenanceNoticeEdit('${n.id}')">Editar</button> <button class="action-btn danger-text" onclick="maintenanceNoticeDelete('${n.id}')">Excluir</button></td></tr>`).join("")||'<tr><td colspan="6">Nenhum aviso cadastrado.</td></tr>'
+}
+function maintenanceDateTimeLocal(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return "";const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16)}
+function maintenanceNoticeEdit(id){
+ const n=maintenanceNotices.find(x=>x.id===id);if(!n)return;maintenanceNoticeEditingId=id;
+ $("maintenance-notice-title").value=n.title;$("maintenance-notice-start").value=maintenanceDateTimeLocal(n.starts_at);$("maintenance-notice-end").value=n.ends_at?maintenanceDateTimeLocal(n.ends_at):"";$("maintenance-notice-lead").value=n.lead_hours??24;$("maintenance-notice-message").value=n.message||"";$("maintenance-notice-cancel").hidden=false;
+}
+function maintenanceNoticeReset(){maintenanceNoticeEditingId=null;$("maintenance-notice-form")?.reset();$("maintenance-notice-lead").value=24;$("maintenance-notice-cancel").hidden=true}
+async function maintenanceNoticeDelete(id){if(!confirm("Excluir este aviso de manutenção?"))return;const {error}=await sb.rpc("core_orca_delete_maintenance_notice",{p_id:id});if(error)return toast("Erro ao excluir aviso: "+error.message);await maintenanceAdminRefresh();toast("Aviso excluído.")}
+$("maintenance-enable")?.addEventListener("click",()=>maintenanceSetActive(true));
+$("maintenance-disable")?.addEventListener("click",()=>maintenanceSetActive(false));
+$("maintenance-refresh")?.addEventListener("click",maintenanceAdminRefresh);
+$("maintenance-notice-cancel")?.addEventListener("click",maintenanceNoticeReset);
+$("maintenance-notice-form")?.addEventListener("submit",async e=>{e.preventDefault();if(!currentUserProfile?.is_platform_admin)return;const start=new Date($("maintenance-notice-start").value),end=$("maintenance-notice-end").value?new Date($("maintenance-notice-end").value):null;if(!Number.isFinite(start.getTime())||(end&&end<=start))return toast("Confira as datas: o término deve ser posterior ao início.");const payload={p_id:maintenanceNoticeEditingId,p_title:$("maintenance-notice-title").value.trim(),p_message:$("maintenance-notice-message").value.trim()||null,p_starts_at:start.toISOString(),p_ends_at:end?.toISOString()||null,p_lead_hours:Number($("maintenance-notice-lead").value||0)};const {error}=await sb.rpc("core_orca_save_maintenance_notice",payload);if(error)return toast("Erro ao salvar aviso: "+error.message);maintenanceNoticeReset();await maintenanceAdminRefresh();toast("Aviso de manutenção salvo.")});
+$("maintenance-screen-retry")?.addEventListener("click",async()=>{try{const status=await fetchMaintenanceStatus();if(!status.active){maintenanceActive=false;$("maintenance-screen").classList.add("hidden");if(currentSession)await showApp(currentSession);else showLogin()}else showMaintenanceScreen(status)}catch(error){$("maintenance-screen-message").textContent="Não foi possível consultar o sistema. Verifique sua conexão e tente novamente."}});
+
 async function refreshV054AdminStats(){
  if(!currentUserProfile?.is_platform_admin)return;
  const {data,error}=await sb.functions.invoke("core-orca-admin-users",{body:{action:"platform-license-overview-v054"}});
@@ -859,7 +942,7 @@ async function v054PresencePulse(){
  if(!currentSession?.user||document.visibilityState!=="visible")return;
  try{await sb.functions.invoke("core-orca-admin-users",{body:{action:"presence-heartbeat-v054"}})}catch(e){console.warn("Presença:",e)}
 }
-setInterval(()=>{v054PresencePulse();monitorSingleSession();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-plataforma")refreshV054AdminStats()},15000);
+setInterval(()=>{v054PresencePulse();monitorSingleSession();maintenancePoll();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-plataforma"){refreshV054AdminStats();maintenanceAdminRefresh()}},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")v054PresencePulse()});
 
 function renderCargos(){const q=$("cargo-search").value,rows=cargos.filter(c=>smartSearch(c,q));$("cargos-table").innerHTML=rows.map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.descricao||"-")}</td><td>${Object.keys(c.permissoes||{}).filter(k=>c.permissoes[k]?.read||c.permissoes[k]===true).map(statusLabel).join(", ")||"Sem acesso"}</td><td><button class="action-btn" onclick="cargoForm(cargos.find(x=>x.id==='${c.id}'))">Editar</button></td></tr>`).join("")||'<tr><td colspan="4">Nenhum cargo personalizado.</td></tr>'}

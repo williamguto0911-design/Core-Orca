@@ -1,4 +1,4 @@
-/* Core Orça V062 — manutenção geral e avisos programados */
+/* Core Orça V066 — correção estrutural e controle de acesso Empresas e Licenças */
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
@@ -428,6 +428,8 @@ function can(module,action="read"){
  return p[module]===true || p[module]?.[action]===true || p[module]?.all===true;
 }
 function isAuthorizedPlatformAdmin(){
+ // Exige os dois fatores já previstos no contexto da aplicação:
+ // identidade principal da plataforma + flag administrativa retornada pelo RPC.
  const email=String(currentSession?.user?.email||"").trim().toLowerCase();
  return email===PLATFORM_ADMIN_EMAIL &&
         currentUserProfile?.is_platform_admin===true;
@@ -447,7 +449,17 @@ function applyPermissions(){
  const manager=currentUserProfile?.tipo==="gerente";
  const noAccess=!platform && (!currentUserProfile?.empresa_id || currentUserProfile?.tipo==="sem_acesso");
 
+ // Elementos exclusivos da plataforma: menu, páginas e painéis internos.
+ // A classe também é aplicada diretamente ao painel Empresas e Licenças no HTML,
+ // evitando que ele fique visível caso a estrutura da página seja reorganizada.
  document.querySelectorAll(".platform-only").forEach(el=>el.classList.toggle("hidden",!platform));
+ if(!platform){
+   document.querySelectorAll('[data-page="admin-plataforma"], [data-page="catalogo-base"]').forEach(el=>el.classList.add("hidden"));
+   const adminPage=$("page-admin-plataforma");
+   const catalogPage=$("page-catalogo-base");
+   adminPage?.classList.add("hidden");
+   catalogPage?.classList.add("hidden");
+ }
  // V036.1: permissões de gerente devem controlar apenas elementos de acesso/ação.
  // Nunca remova a classe hidden de uma seção .page aqui, pois a navegação é
  // responsável por manter somente a página atual visível.

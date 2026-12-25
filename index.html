@@ -1,394 +1,357 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111827">
-  <title>Core Orça | Manutenção Elétrica</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="#111827" name="theme-color"/>
+<title>Core Orça | Manutenção Elétrica</title>
+<link href="style.css" rel="stylesheet"/>
 </head>
 <body>
-  <section id="login-screen" class="login-screen">
-    <form id="login-form" class="login-card">
-      <div class="brand-mark">⚡</div>
-      <h1>Core Orça</h1>
-      <p class="muted">Gestão de manutenção elétrica</p>
-      <label>E-mail<input id="login-email" type="email" required autocomplete="username"></label>
-      <label>Senha<input id="login-password" type="password" required autocomplete="current-password"></label>
-      <button class="btn primary full">Entrar</button>
-      <button type="button" id="forgot-password-btn" class="link-btn">Esqueci minha senha</button>
-      <button type="button" id="takeover-session-btn" class="btn primary full hidden">Desconectar outro local e entrar aqui</button>
-      <div id="login-error" class="error"></div>
-    </form>
-  </section>
-
-  <div id="app" class="app hidden">
-    <aside id="sidebar" class="sidebar">
-      <div class="brand"><span>⚡</span><div><b>Core Orça</b><small>Manutenção Elétrica</small></div></div>
-      <nav id="main-nav">
-        <button class="nav-item active" data-page="dashboard">Dashboard</button>
-        <button class="nav-item" data-page="clientes" data-module="clientes">Clientes</button>
-        <button class="nav-item" data-page="unifilar" data-module="unifilar">Esquema Vertical</button>
-        <button class="nav-item" data-page="levantamento" data-module="unifilar">Levantamento em Obra</button>
-
-        <div class="nav-group" data-nav-group="materiais">
-          <button type="button" class="nav-group-toggle"><span>Materiais</span><span class="nav-chevron">›</span></button>
-          <div class="nav-submenu">
-            <button class="nav-item nav-subitem" data-page="materiais" data-module="materiais">Materiais</button>
-            <button class="nav-item nav-subitem" data-page="lista-materiais" data-module="lista_materiais">Lista de Materiais</button>
-            <button class="nav-item nav-subitem" data-page="estoque" data-module="estoque">Estoque</button>
-            <button class="nav-item nav-subitem" data-page="reposicao-estoque" data-module="estoque">Reposição de Estoque</button>
-            <button class="nav-item nav-subitem" data-page="fornecedores" data-module="fornecedores">Fornecedores</button>
-            <button class="nav-item nav-subitem" data-page="compras" data-module="compras">Compras</button>
-          </div>
-        </div>
-
-        <div class="nav-group" data-nav-group="servicos">
-          <button type="button" class="nav-group-toggle"><span>Serviços</span><span class="nav-chevron">›</span></button>
-          <div class="nav-submenu">
-            <button class="nav-item nav-subitem" data-page="servicos" data-module="servicos">Serviços</button>
-            <button class="nav-item nav-subitem" data-page="orcamentos" data-module="orcamentos">Orçamentos</button>
-            <button class="nav-item nav-subitem" data-page="os" data-module="os">Ordens de Serviço</button>
-            <button class="nav-item nav-subitem" data-page="agenda" data-module="agenda">Agenda</button>
-          </div>
-        </div>
-
-        <div class="nav-group" data-nav-group="financeiro">
-          <button type="button" class="nav-group-toggle"><span>Financeiro</span><span class="nav-chevron">›</span></button>
-          <div class="nav-submenu">
-            <button class="nav-item nav-subitem" data-page="recibos" data-module="recibos">Recibos</button>
-            <button class="nav-item nav-subitem" data-page="financeiro" data-module="financeiro">Financeiro</button>
-            <button class="nav-item nav-subitem" data-page="notas-fiscais" data-module="notas_fiscais">Notas Fiscais</button><button class="nav-item nav-subitem" data-page="cobrancas" data-module="financeiro">Cobranças</button>
-            <button class="nav-item nav-subitem" data-page="relatorios" data-module="relatorios">Relatórios</button>
-          </div>
-        </div>
-
-        <div class="nav-group" data-nav-group="configuracoes">
-          <button type="button" class="nav-group-toggle"><span>Configurações</span><span class="nav-chevron">›</span></button>
-          <div class="nav-submenu">
-            <button class="nav-item nav-subitem" data-page="tecnicos" data-module="tecnicos">Técnicos</button>
-            <button class="nav-item nav-subitem manager-only" data-page="cargos">Cargos e Permissões</button>
-            <button class="nav-item nav-subitem" data-page="configuracoes" data-module="configuracoes">Configurações</button>
-            <button class="nav-item nav-subitem manager-only" data-page="usuarios">Usuários</button>
-            <button class="nav-item nav-subitem manager-only" data-page="notificacoes">Notificações</button>
-          </div>
-        </div>
-
-        <button class="nav-item platform-only hidden" data-page="admin-plataforma">Empresas e Licenças</button>
-        <button class="nav-item platform-only hidden" data-page="catalogo-base">Banco de Dados Padrão</button>
-      </nav>
-      <div class="sidebar-footer">
-        <small id="user-email"></small>
-        <button id="change-my-password" class="btn secondary full">Alterar minha senha</button>
-        <button id="logout-btn" class="btn secondary full">Sair</button>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <button id="menu-btn" class="icon-btn">☰</button>
-        <h2 id="page-title">Dashboard</h2>
-        <button id="refresh-btn" class="btn secondary">Atualizar</button>
-      </header>
-
-      <section id="page-dashboard" class="page">
-        <div class="stats">
-          <article><span>Clientes</span><strong id="stat-clientes">0</strong></article>
-          <article><span>Materiais</span><strong id="stat-materiais">0</strong></article>
-          <article><span>Estoque baixo</span><strong id="stat-baixo">0</strong></article>
-          <article><span>Valor em estoque</span><strong id="stat-valor">R$ 0,00</strong></article>
-          <article><span>Orçamentos abertos</span><strong id="stat-orcamentos">0</strong></article>
-          <article><span>OS em aberto</span><strong id="stat-os">0</strong></article>
-        </div>
-        <div class="panel alert-panel">
-          <div class="panel-head"><h3>Alertas</h3><button id="refresh-alerts" class="action-btn">Atualizar</button></div>
-          <div id="dashboard-alerts" class="alerts-list"></div>
-        </div>
-        <div class="dashboard-grid">
-          <div class="panel">
-            <h3>Resumo financeiro</h3>
-            <div class="mini-stats">
-              <div><span>Receitas recebidas</span><b id="dash-recebido">R$ 0,00</b></div>
-              <div><span>A receber</span><b id="dash-receber">R$ 0,00</b></div>
-              <div><span>Despesas pagas</span><b id="dash-despesas">R$ 0,00</b></div>
-              <div><span>Resultado realizado</span><b id="dash-resultado">R$ 0,00</b></div>
-            </div>
-          </div>
-          <div class="panel">
-            <h3>Ordens de Serviço recentes</h3>
-            <div id="dash-os-recentes" class="compact-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="page-clientes" class="page hidden">
-        <div class="toolbar"><input id="cliente-search" placeholder="Pesquisar cliente..."><button id="novo-cliente" class="btn primary">+ Cliente</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Tipo</th><th>Documento</th><th>Contato</th><th>Cidade/UF</th><th></th></tr></thead><tbody id="clientes-table"></tbody></table></div>
-      </section>
-
-      <section id="page-materiais" class="page hidden">
-        <div class="toolbar filtros-empilhados">
-          <input id="material-search" placeholder="Pesquisar por código, nome, categoria ou fabricante...">
-          <select id="material-categoria-filter" aria-label="Filtrar materiais por categoria"><option value="">Todas as categorias</option></select>
-          <div class="toolbar-actions">
-          <button type="button" id="abrir-catalogo-empresa" class="btn secondary">Catálogo Core-Orça</button>
-<button id="importar-csv" class="btn secondary">Importar CSV</button>
-          <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
-          <button id="novo-material" class="btn primary">+ Material</button>
-          </div>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th>Código</th><th>Material</th><th>Categoria</th><th>UN</th><th>Estoque</th><th>Custo</th><th>Venda</th><th>Lucro</th><th>Margem</th><th></th></tr></thead><tbody id="materiais-table"></tbody></table></div>
-      </section>
-
-      <section id="page-lista-materiais" class="page hidden">
-        <div class="toolbar">
-          <input id="lista-material-search" placeholder="Pesquisar lista, cliente ou vínculo...">
-          <button id="nova-lista-material" class="btn primary">+ Lista de Materiais</button>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Data</th><th>Cliente</th><th>Responsável</th><th>Vínculo</th><th>Itens</th><th></th></tr></thead><tbody id="listas-materiais-table"></tbody></table></div>
-      </section>
-
-      <section id="page-servicos" class="page hidden">
-        <div class="toolbar"><input id="servico-search" placeholder="Pesquisar serviço..."><button id="novo-servico" class="btn primary">+ Serviço</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Código</th><th>Serviço</th><th>Categoria</th><th>Unidade</th><th>Valor</th><th></th></tr></thead><tbody id="servicos-table"></tbody></table></div>
-      </section>
-
-      <section id="page-estoque" class="page hidden">
-        <div class="toolbar filtros-empilhados">
-          <input id="estoque-search" placeholder="Pesquisar estoque...">
-          <select id="estoque-categoria-filter" aria-label="Filtrar estoque por categoria"><option value="">Todas as categorias</option></select>
-          <select id="estoque-situacao-filter" aria-label="Filtrar por situação do estoque"><option value="">Todos os estoques</option><option value="baixo">Estoque baixo</option><option value="normal">Estoque normal</option></select>
-          <div class="toolbar-actions"><button id="nova-movimentacao" class="btn primary">Movimentar estoque</button></div>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th>Material</th><th>Atual</th><th>Mínimo</th><th>Status</th><th>Atualizado</th></tr></thead><tbody id="estoque-table"></tbody></table></div>
-      </section>
-
-      <section id="page-reposicao-estoque" class="page hidden">
-        <div class="page-header">
-          <div><h1>Reposição de Estoque</h1><p>Materiais com estoque atual igual ou abaixo do estoque mínimo.</p></div>
-        </div>
-        <div class="toolbar reposicao-toolbar filtros-empilhados">
-          <input type="search" id="reposicao-search" placeholder="Pesquisar por código, material, fabricante..." autocomplete="off">
-          <select id="reposicao-categoria-filter" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
-          <div class="toolbar-actions reposicao-actions">
-            <button type="button" id="reposicao-selecionar-todos" class="btn secondary">Selecionar todos</button>
-            <button type="button" id="reposicao-gerar-pdf" class="btn primary">Gerar PDF</button>
-          </div>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th style="width:70px">Selecionar</th><th>Código</th><th>Material</th><th>Atual</th><th>Mínimo</th><th style="width:130px">Quantidade</th><th>Observações</th></tr></thead><tbody id="reposicao-estoque-table"></tbody></table></div>
-      </section>
-
-      <section id="page-orcamentos" class="page hidden">
-        <div class="toolbar"><input id="orcamento-search" placeholder="Pesquisar orçamento ou cliente..."><button id="novo-orcamento" class="btn primary">+ Orçamento</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody id="orcamentos-table"></tbody></table></div>
-      </section>
-
-      <section id="page-os" class="page hidden">
-        <div class="toolbar os-toolbar filtros-empilhados">
-          <input id="os-search" placeholder="Pesquisar OS ou cliente...">
-          <select id="os-status-filter"><option value="">Todos os status</option><option value="aberta">Aberta</option><option value="em_andamento">Em andamento</option><option value="aguardando_material">Aguardando material</option><option value="concluida">Concluída</option><option value="cancelada">Cancelada</option></select>
-          <div class="toolbar-actions"><button id="nova-os" class="btn primary">+ Ordem de Serviço</button></div>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Abertura</th><th>Responsável</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody id="os-table"></tbody></table></div>
-      </section>
-
-      <section id="page-agenda" class="page hidden">
-        <div class="toolbar"><input id="agenda-search" placeholder="Pesquisar compromisso, cliente ou responsável..."><button id="novo-agendamento" class="btn primary">+ Agendamento</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Data/Hora</th><th>Compromisso</th><th>Cliente</th><th>Responsável</th><th>Status</th><th></th></tr></thead><tbody id="agenda-table"></tbody></table></div>
-      </section>
-
-      <section id="page-financeiro" class="page hidden">
-        <div class="stats finance-stats">
-          <article><span>A receber</span><strong id="fin-receber">R$ 0,00</strong></article>
-          <article><span>Recebido</span><strong id="fin-recebido">R$ 0,00</strong></article>
-          <article><span>Vencido</span><strong id="fin-vencido">R$ 0,00</strong></article>
-        </div>
-        <div class="toolbar"><input id="financeiro-search" placeholder="Pesquisar lançamento, cliente ou status..."><button id="novo-lancamento" class="btn primary">+ Lançamento</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Cliente</th><th>Vencimento</th><th>Valor</th><th>Pagamento</th><th>Status</th><th></th></tr></thead><tbody id="financeiro-table"></tbody></table></div>
-      </section>
-      <section id="page-notas-fiscais" class="page hidden"><div class="page-header"><div><h1>Notas Fiscais</h1><p>Programação, documentos vinculados e histórico fiscal.</p></div><button class="btn primary" onclick="fiscalNova()">+ Nova programação</button></div><div class="panel"><p id="fiscal-aviso" class="muted">Emissão externa ainda não configurada. Nenhuma nota será transmitida automaticamente.</p><div class="toolbar"><input id="fiscal-busca" placeholder="Pesquisar cliente, documento ou status" oninput="fiscalRender()"><button class="btn secondary" onclick="fiscalLoad()">Atualizar</button></div><div class="table-wrap"><table><thead><tr><th>Programação</th><th>Documento</th><th>Cliente</th><th>Valor</th><th>Status</th><th>Nota / arquivos</th><th>Ações</th></tr></thead><tbody id="fiscal-rows"></tbody></table></div></div><div class="panel" id="nfse-autorizadas-panel"><h3>NFS-e autorizadas — Homologação</h3><p class="muted">Consulta de documentos de teste armazenados. Nenhuma emissão será realizada.</p><button type="button" class="btn secondary" id="nfse-consultar">Consultar notas autorizadas</button><p id="nfse-integracao-status" role="status"></p><div id="nfse-autorizadas"></div></div><div class="panel"><h3>Assinatura digital de documentos</h3><p>Vincule um PDF final a um orçamento, recibo, OS ou lista de materiais.</p><button class="btn secondary" onclick="fiscalAssinar()">Solicitar assinatura</button></div></section><section id="page-cobrancas" class="page hidden">
-        <div class="toolbar"><input id="cobranca-search" placeholder="Pesquisar cobrança, cliente ou recibo..."><button id="nova-cobranca" class="btn primary">+ Nova cobrança</button></div>
-        <div class="stats finance-stats"><article><span>Programadas</span><strong id="cob-programadas">0</strong></article><article><span>Prontas para envio</span><strong id="cob-prontas">0</strong></article><article><span>Enviadas</span><strong id="cob-enviadas">0</strong></article></div>
-        <div class="table-wrap"><table><thead><tr><th>Data sugerida</th><th>Cliente</th><th>Recibo / Parcela</th><th>Valor</th><th>Status</th><th></th></tr></thead><tbody id="cobrancas-table"></tbody></table></div>
-        <p class="muted">O envio abre a conversa no WhatsApp convencional com a mensagem preenchida. Você confirma o envio no próprio aplicativo. Anexos devem ser selecionados manualmente na conversa.</p>
-      </section>
-      <section id="page-recibos" class="page hidden">
-        <div class="toolbar"><input id="recibo-search" placeholder="Pesquisar recibo ou cliente..."><button id="novo-recibo" class="btn primary">+ Recibo</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Emissão</th><th>Total</th><th>Pago</th><th>Status</th><th></th></tr></thead><tbody id="recibos-table"></tbody></table></div>
-      </section>
-
-      <section id="page-tecnicos" class="page hidden">
-        <div class="toolbar"><input id="tecnico-search" placeholder="Pesquisar técnico..."><button id="novo-tecnico" class="btn primary">+ Técnico</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Função</th><th>Telefone</th><th>E-mail</th><th>Status</th><th></th></tr></thead><tbody id="tecnicos-table"></tbody></table></div>
-      </section>
-
-      <section id="page-fornecedores" class="page hidden">
-        <div class="toolbar"><input id="fornecedor-search" placeholder="Pesquisar fornecedor..."><button id="novo-fornecedor" class="btn primary">+ Fornecedor</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ/CPF</th><th>Contato</th><th>Cidade/UF</th><th></th></tr></thead><tbody id="fornecedores-table"></tbody></table></div>
-      </section>
-
-      <section id="page-compras" class="page hidden">
-        <div class="toolbar"><input id="compra-search" placeholder="Pesquisar compra ou fornecedor..."><button id="nova-compra" class="btn primary">+ Compra</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Nº</th><th>Fornecedor</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody id="compras-table"></tbody></table></div>
-      </section>
-
-      <section id="page-relatorios" class="page hidden">
-        <div class="panel">
-          <h3>Relatórios gerenciais</h3>
-          <div class="report-filters">
-            <label>De <input id="rel-inicio" type="date"></label>
-            <label>Até <input id="rel-fim" type="date"></label>
-            <button id="rel-aplicar" class="btn primary">Aplicar</button>
-            <button id="rel-export-fin" class="btn secondary">Exportar financeiro CSV</button>
-            <button id="rel-export-os" class="btn secondary">Exportar OS CSV</button>
-            <button id="rel-export-mat" class="btn secondary">Exportar materiais CSV</button>
-          </div>
-          <div class="stats">
-            <article><span>Receitas recebidas</span><strong id="rel-receitas">R$ 0,00</strong></article>
-            <article><span>Despesas pagas</span><strong id="rel-despesas">R$ 0,00</strong></article>
-            <article><span>Resultado</span><strong id="rel-resultado">R$ 0,00</strong></article>
-            <article><span>OS concluídas</span><strong id="rel-os">0</strong></article>
-          </div>
-          <div class="dashboard-grid">
-            <div class="panel"><h3>Financeiro por status</h3><div id="rel-fin-status" class="compact-list"></div></div>
-            <div class="panel"><h3>Materiais com estoque baixo</h3><div id="rel-low-stock" class="compact-list"></div></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="page-cargos" class="page hidden manager-only">
-        <div class="panel">
-          <h3>Cargos e permissões</h3>
-          <p class="muted">Gerente possui acesso total à empresa. Para colaboradores, crie cargos e marque exatamente os módulos liberados.</p>
-          <div class="toolbar"><input id="cargo-search" placeholder="Pesquisar cargo..."><button id="novo-cargo" class="btn primary">+ Cargo</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Cargo</th><th>Descrição</th><th>Permissões</th><th></th></tr></thead><tbody id="cargos-table"></tbody></table></div>
-        </div>
-      </section>
-
-      <section id="page-admin-plataforma" class="page hidden platform-only">
-        <div class="panel maintenance-admin-panel">
-          <div class="panel-head"><div><h3>Manutenção geral do sistema</h3><p class="muted">Controle a disponibilidade do Core-Orça para todas as empresas. O Administrador da Plataforma permanece com acesso.</p></div><span id="maintenance-status-badge" class="maintenance-status-badge">Consultando...</span></div>
-          <div id="maintenance-admin-status" class="maintenance-admin-status">Carregando estado da manutenção...</div>
-          <div class="toolbar maintenance-actions"><button type="button" id="maintenance-enable" class="btn danger">Ativar manutenção geral</button><button type="button" id="maintenance-disable" class="btn secondary">Desativar manutenção</button><button type="button" id="maintenance-refresh" class="btn secondary">Atualizar estado</button></div>
-          <p class="muted small">A ativação bloqueia o uso da aplicação para usuários de empresas, inclusive sessões já abertas, após a próxima verificação automática (até 15 segundos).</p>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><div><h3>Avisos de manutenções futuras</h3><p class="muted">Cadastre comunicados com data e horário. O aviso não ativa automaticamente o bloqueio geral.</p></div></div>
-          <form id="maintenance-notice-form" class="maintenance-notice-form">
-            <div class="form-grid"><label class="span-2">Título do aviso*<input id="maintenance-notice-title" maxlength="120" required placeholder="Ex.: Atualização programada do sistema"></label><label>Início previsto*<input id="maintenance-notice-start" type="datetime-local" required></label><label>Término previsto<input id="maintenance-notice-end" type="datetime-local"></label><label>Exibir aviso a partir de (horas antes)<input id="maintenance-notice-lead" type="number" min="0" max="720" value="24"></label><label class="span-2">Mensagem<textarea id="maintenance-notice-message" rows="3" maxlength="1000" placeholder="Descreva o impacto e as orientações aos usuários."></textarea></label></div>
-            <div class="modal-actions"><button class="btn primary" type="submit">Salvar aviso</button><button class="btn secondary" type="button" id="maintenance-notice-cancel" hidden>Cancelar edição</button></div>
-          </form>
-          <div class="table-wrap"><table><thead><tr><th>Aviso</th><th>Início</th><th>Término</th><th>Antecedência</th><th>Status</th><th>Ações</th></tr></thead><tbody id="maintenance-notices-table"><tr><td colspan="6">Carregando avisos...</td></tr></tbody></table></div>
-        </div>
-        <div class="panel platform-only">
-          <div class="panel-head"><div><h3>Empresas e Licenças</h3><p class="muted">Administração comercial do Core-Orça: cadastre empresas, defina licenças, validade e situação de acesso. Os dados internos de cada empresa permanecem isolados.</p></div><button id="nova-empresa-saas" class="btn primary">+ Empresa</button></div>
-          <div class="saas-owner-card">
-            <div><span class="muted">Administrador da plataforma</span><strong id="saas-admin-email">admin@coreorca.com.br</strong></div>
-            <div><span class="muted">Empresa administradora</span><strong>Administração Core Orça</strong></div>
-          </div>
-          <div class="stats">
-            <article><span>Empresas</span><strong id="saas-empresas">0</strong></article>
-            <article><span>Licenças contratadas</span><strong id="saas-licencas">0</strong></article>
-            <article><span>Licenças com e-mail</span><strong id="saas-usuarios">0</strong></article>
-          </div>
-          <div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Documento</th><th>Responsável</th><th>Status</th><th>Licenças</th><th>Em uso</th><th>Logadas</th><th>Validade</th><th>Ações</th></tr></thead><tbody id="saas-table"></tbody></table></div>
-        </div>
-      </section>
-
-      <section id="page-usuarios" class="page hidden admin-only">
-        <div class="panel">
-          <h3>Perfis e permissões</h3>
-          <p class="muted">Cadastre os usuários da empresa. O Gerente pode liberar acesso por cargo. O login precisa existir no Supabase Auth.</p>
-          <div class="toolbar"><input id="usuario-search" placeholder="Pesquisar usuário..."><button id="novo-usuario" class="btn primary">+ Perfil de usuário</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Cargo</th><th>Status</th><th></th></tr></thead><tbody id="usuarios-table"></tbody></table></div>
-        </div>
-      </section>
-
-
-      <section id="page-levantamento" class="page hidden"><h2>Levantamento em Obra</h2><p class="muted">Registre fotografias, materiais e pendências vinculadas aos seus clientes e esquemas verticais.</p><div id="lev-conteudo"></div></section>
-      <section id="page-unifilar" class="page hidden">
-        <div class="panel obra-eletrica-page oe-v052">
-          <div class="oe-head">
-            <div><div class="oe-kicker">INSTALAÇÃO ELÉTRICA</div><h2>Esquema Vertical</h2><p>Organize a obra por pavimentos, locais, quadros e componentes vinculados ao banco de materiais.</p></div>
-            <div class="oe-head-actions"><button id="oe-new" class="btn primary">+ Novo</button><button id="oe-open" class="btn secondary">Abrir obra</button></div>
-          </div>
-          <div id="oe-empty" class="oe-empty"><div class="oe-empty-icon">▥</div><b>Nenhum esquema vertical aberto</b><span>Crie uma nova obra ou abra um esquema existente para começar.</span><div class="oe-empty-actions"><button class="btn primary" data-oe-main="new">+ Novo esquema</button><button class="btn secondary" data-oe-main="open">Abrir esquema</button></div></div>
-          <div id="oe-work" class="hidden">
-            <div class="oe-summary"><div><small>OBRA</small><b id="oe-title">-</b></div><div><small>CLIENTE</small><b id="oe-client">-</b></div><div><small>PAVIMENTOS</small><b id="oe-floor-count">0</b></div><div><small>COMPONENTES</small><b id="oe-item-count">0</b></div></div>
-            <div class="oe-commandbar">
-              <div class="oe-command-group"><span>CADASTRAR</span><button id="oe-add-floor" class="btn primary">+ Pavimento</button><button id="oe-add-apartment" class="btn secondary">+ Apartamento</button><button id="oe-add-board" class="btn secondary">+ Quadro / Equipamento</button><button id="oe-add-component" class="btn secondary">+ Componente</button></div>
-              <div class="oe-command-group oe-command-right"><span>DOCUMENTOS</span><button id="oe-materials" class="btn secondary">Lista de Materiais</button><button id="oe-pdf" class="btn secondary">PDF</button></div>
-            </div>
-            <div class="oe-config-row"><div class="oe-options"><b>Características da obra</b><label><input type="checkbox" data-oe-option="subestacao"> Subestação</label><label><input type="checkbox" data-oe-option="lazer"> Lazer</label><label><input type="checkbox" data-oe-option="gerador"> Gerador</label><label><input type="checkbox" data-oe-option="barramento_blindado"> Barramento blindado</label></div><div class="oe-work-actions"><button id="oe-edit-work" class="action-btn">Editar obra</button><button id="oe-save" class="action-btn">Salvar opções</button><button id="oe-delete-work" class="action-btn danger">Excluir obra</button></div></div>
-            <div id="oe-floors" class="oe-floors"></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="page-notificacoes" class="page hidden manager-only">
-        <div class="panel config-panel notification-settings-panel">
-          <div class="page-header"><div><h1>Notificações</h1><p>Defina quais avisos os usuários da empresa recebem no Core Orça e também por e-mail.</p></div></div>
-          <div class="notification-user-row"><label>Usuário<select id="notif-user"></select></label></div>
-          <div class="table-wrap notification-table-wrap"><table class="notification-table"><thead><tr><th>Notificação</th><th>No sistema</th><th>Por e-mail</th></tr></thead><tbody id="notif-settings-body"></tbody></table></div>
-          <div class="modal-actions"><button id="notif-save" class="btn primary" type="button">Salvar notificações</button></div>
-        </div>
-      </section>
-
-      <section id="page-configuracoes" class="page hidden admin-only">
-        <div class="toolbar"><button class="btn secondary" data-config-tab="dados">Dados da empresa</button><button class="btn secondary" data-config-tab="cobranca">Mensagem de cobrança</button><button class="btn secondary" data-config-tab="certificado">Certificado digital</button></div>
-        <div class="panel config-panel" data-config-panel="dados">
-          <h3>Dados da empresa</h3>
-          <p class="muted">Esses dados serão usados nos documentos de orçamento e ordem de serviço.</p>
-          <form id="empresa-form">
-            <div class="form-grid">
-              <label>Nome fantasia<input id="emp-nome"></label><label>Logo da empresa<input id="emp-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-              <label>Razão social<input id="emp-razao"></label>
-              <label>CNPJ<input id="emp-cnpj" data-mask="cnpj" inputmode="numeric"></label>
-              <label>Telefone<input id="emp-telefone" data-mask="phone" inputmode="numeric"></label>
-              <label>E-mail<input id="emp-email" type="email"></label>
-              <label>CEP<input id="emp-cep" data-mask="cep" inputmode="numeric"></label>
-              <label class="span-2">Endereço<input id="emp-endereco"></label>
-              <label>Cidade<input id="emp-cidade"></label>
-              <label>UF<input id="emp-uf" maxlength="2"></label>
-              <label class="span-2">Rodapé dos documentos<textarea id="emp-rodape" rows="3"></textarea></label>
-            </div>
-            <div class="modal-actions"><button class="btn primary">Salvar configurações</button></div>
-          </form>
-        </div>
-        <div class="panel config-panel hidden" data-config-panel="certificado"><h3>Fiscal e certificado digital — V058.4</h3><form id="fiscal-config-form"><div class="form-grid"><label>Emissor<input value="Emissor Nacional de NFS-e" readonly></label><label>UF<select id="fiscal-uf" required></select></label><label>Município<select id="fiscal-municipio" required></select></label><label>Regime tributário<select id="fiscal-regime" required><option value="MEI">MEI</option><option value="SN">Simples Nacional</option><option value="LP">Lucro Presumido</option><option value="LR">Lucro Real</option></select></label><label>Inscrição municipal<input id="fiscal-im"></label><label>Código nacional do serviço<input id="fiscal-ctn" required pattern="[0-9]{6}" maxlength="6"></label><label>Código municipal do serviço<input id="fiscal-ctm"></label><label>Ambiente<select id="fiscal-amb"><option value="restrita">Produção restrita (testes)</option><option value="producao">Produção (preferência, transmissão desativada)</option></select></label></div><div class="modal-actions"><button class="btn primary">Salvar dados fiscais</button></div></form><hr><h3>Certificado digital A1</h3><p id="fiscal-cert-status" class="muted">Consulte o estado do certificado.</p><pre id="fiscal-cert-diagnostic" hidden style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre><button type="button" class="btn" id="fiscal-mtls-test" onclick="fiscalTestMTLS()">Executar diagnóstico SEFIN (homologação)</button><p id="fiscal-mtls-result" role="status"></p><form id="fiscal-cert-form"><div class="form-grid"><label>Arquivo A1 (.pfx / .p12)<input id="fiscal-cert-file" type="file" accept=".pfx,.p12" required></label><label>Senha do certificado<input id="fiscal-cert-password" type="password" autocomplete="off" required></label></div><div class="modal-actions"><button class="btn primary">Importar certificado</button><button type="button" class="btn secondary" onclick="fiscalCertStatus()">Consultar</button></div></form></div><div class="panel config-panel hidden" data-config-panel="cobranca"><h3>Mensagem de cobrança padrão</h3><p class="muted">Variáveis: {cliente}, {recibo}, {valor}, {vencimento}, {parcela}, {empresa}.</p><form id="cobranca-config-form"><label>Mensagem<textarea id="emp-cobranca" rows="10" required></textarea></label><div class="modal-actions"><button class="btn primary">Salvar mensagem</button></div></form></div>
-      </section>
-    
-<section id="page-catalogo-base" class="page hidden platform-only">
- <div class="page-header"><div><h1>Banco de Dados Padrão</h1><p>Gerencie os materiais oficiais do Core-Orça e consulte os materiais cadastrados pelas empresas. Somente os registros do banco padrão podem ser editados.</p></div><button class="btn secondary" id="catalogo-atualizar">Atualizar listas</button></div>
- <div class="panel">
-  <div class="panel-head"><div><h3>Materiais do banco padrão</h3><p class="muted">Estes materiais são compartilhados como referência para todas as empresas. Você pode criar, editar ou excluir registros padrão.</p></div><button class="btn primary" id="catalogo-novo">+ Material padrão</button></div>
-  <div class="toolbar"><input id="catalogo-busca" placeholder="Pesquisar no banco padrão por código, descrição, categoria ou fabricante..."></div>
-  <div class="table-wrap"><table><thead><tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Unidade</th><th>Fabricante</th><th>Ações</th></tr></thead><tbody id="catalogo-table"></tbody></table></div>
- </div>
- <div class="panel">
-  <div class="panel-head"><div><h3>Materiais cadastrados pelas empresas</h3><p class="muted">Consulta de materiais de todas as empresas. Os cadastros de origem são somente leitura. Use “Importar para padrão” para criar uma cópia editável no banco padrão.</p></div></div>
-  <div class="toolbar"><input id="catalogo-empresas-busca" placeholder="Pesquisar por empresa, código, material, categoria ou fabricante..."></div>
-  <div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Código</th><th>Material</th><th>Categoria</th><th>Fabricante</th><th>Unidade</th><th>Ação</th></tr></thead><tbody id="catalogo-empresas-table"></tbody></table></div>
- </div>
+<section class="login-screen" id="login-screen">
+<form class="login-card" id="login-form">
+<div class="brand-mark">⚡</div>
+<h1>Core Orça</h1>
+<p class="muted">Gestão de manutenção elétrica</p>
+<label>E-mail<input autocomplete="username" id="login-email" required="" type="email"/></label>
+<label>Senha<input autocomplete="current-password" id="login-password" required="" type="password"/></label>
+<button class="btn primary full">Entrar</button>
+<button class="link-btn" id="forgot-password-btn" type="button">Esqueci minha senha</button>
+<button class="btn primary full hidden" id="takeover-session-btn" type="button">Desconectar outro local e entrar aqui</button>
+<div class="error" id="login-error"></div>
+</form>
+</section>
+<div class="app hidden" id="app">
+<aside class="sidebar" id="sidebar">
+<div class="brand"><span>⚡</span><div><b>Core Orça</b><small>Manutenção Elétrica</small></div></div>
+<nav id="main-nav">
+<button class="nav-item active" data-page="dashboard">Dashboard</button>
+<button class="nav-item" data-module="clientes" data-page="clientes">Clientes</button>
+<button class="nav-item" data-module="unifilar" data-page="unifilar">Esquema Vertical</button>
+<button class="nav-item" data-module="unifilar" data-page="levantamento">Levantamento em Obra</button>
+<div class="nav-group" data-nav-group="materiais">
+<button class="nav-group-toggle" type="button"><span>Materiais</span><span class="nav-chevron">›</span></button>
+<div class="nav-submenu">
+<button class="nav-item nav-subitem" data-module="materiais" data-page="materiais">Materiais</button>
+<button class="nav-item nav-subitem" data-module="lista_materiais" data-page="lista-materiais">Lista de Materiais</button>
+<button class="nav-item nav-subitem" data-module="estoque" data-page="estoque">Estoque</button>
+<button class="nav-item nav-subitem" data-module="estoque" data-page="reposicao-estoque">Reposição de Estoque</button>
+<button class="nav-item nav-subitem" data-module="fornecedores" data-page="fornecedores">Fornecedores</button>
+<button class="nav-item nav-subitem" data-module="compras" data-page="compras">Compras</button>
+</div>
+</div>
+<div class="nav-group" data-nav-group="servicos">
+<button class="nav-group-toggle" type="button"><span>Serviços</span><span class="nav-chevron">›</span></button>
+<div class="nav-submenu">
+<button class="nav-item nav-subitem" data-module="servicos" data-page="servicos">Serviços</button>
+<button class="nav-item nav-subitem" data-module="orcamentos" data-page="orcamentos">Orçamentos</button>
+<button class="nav-item nav-subitem" data-module="os" data-page="os">Ordens de Serviço</button>
+<button class="nav-item nav-subitem" data-module="agenda" data-page="agenda">Agenda</button>
+</div>
+</div>
+<div class="nav-group" data-nav-group="financeiro">
+<button class="nav-group-toggle" type="button"><span>Financeiro</span><span class="nav-chevron">›</span></button>
+<div class="nav-submenu">
+<button class="nav-item nav-subitem" data-module="recibos" data-page="recibos">Recibos</button>
+<button class="nav-item nav-subitem" data-module="financeiro" data-page="financeiro">Financeiro</button>
+<button class="nav-item nav-subitem" data-module="notas_fiscais" data-page="notas-fiscais">Notas Fiscais</button><button class="nav-item nav-subitem" data-module="financeiro" data-page="cobrancas">Cobranças</button>
+<button class="nav-item nav-subitem" data-module="relatorios" data-page="relatorios">Relatórios</button>
+</div>
+</div>
+<div class="nav-group" data-nav-group="configuracoes">
+<button class="nav-group-toggle" type="button"><span>Configurações</span><span class="nav-chevron">›</span></button>
+<div class="nav-submenu">
+<button class="nav-item nav-subitem" data-module="tecnicos" data-page="tecnicos">Técnicos</button>
+<button class="nav-item nav-subitem manager-only" data-page="cargos">Cargos e Permissões</button>
+<button class="nav-item nav-subitem" data-module="configuracoes" data-page="configuracoes">Configurações</button>
+<button class="nav-item nav-subitem manager-only" data-page="usuarios">Usuários</button>
+<button class="nav-item nav-subitem manager-only" data-page="notificacoes">Notificações</button>
+</div>
+</div>
+<button class="nav-item" data-page="suporte">Suporte</button><div class="nav-group platform-only hidden" data-nav-group="admin-plataforma"><button class="nav-group-toggle" type="button"><span>Administração da Plataforma</span><span class="nav-chevron">›</span></button><div class="nav-submenu"><button class="nav-item nav-subitem platform-only hidden" data-page="admin-manutencao">Manutenção geral</button><button class="nav-item nav-subitem platform-only hidden" data-page="admin-avisos">Avisos de manutenção</button><button class="nav-item nav-subitem platform-only hidden" data-page="admin-chamados">Chamados de suporte</button><button class="nav-item nav-subitem platform-only hidden" data-page="admin-empresas">Empresas e Licenças</button><button class="nav-item nav-subitem platform-only hidden" data-page="catalogo-base">Banco de Dados Padrão</button></div></div></nav>
+<div class="sidebar-footer">
+<small id="user-email"></small>
+<button class="btn secondary full" id="change-my-password">Alterar minha senha</button>
+<button class="btn secondary full" id="logout-btn">Sair</button>
+</div>
+</aside>
+<main class="main">
+<header class="topbar">
+<button class="icon-btn" id="menu-btn">☰</button>
+<h2 id="page-title">Dashboard</h2>
+<button class="btn secondary" id="refresh-btn">Atualizar</button>
+</header>
+<section class="page" id="page-dashboard">
+<div class="stats">
+<article><span>Clientes</span><strong id="stat-clientes">0</strong></article>
+<article><span>Materiais</span><strong id="stat-materiais">0</strong></article>
+<article><span>Estoque baixo</span><strong id="stat-baixo">0</strong></article>
+<article><span>Valor em estoque</span><strong id="stat-valor">R$ 0,00</strong></article>
+<article><span>Orçamentos abertos</span><strong id="stat-orcamentos">0</strong></article>
+<article><span>OS em aberto</span><strong id="stat-os">0</strong></article>
+</div>
+<div class="panel alert-panel">
+<div class="panel-head"><h3>Alertas</h3><button class="action-btn" id="refresh-alerts">Atualizar</button></div>
+<div class="alerts-list" id="dashboard-alerts"></div>
+</div>
+<div class="dashboard-grid">
+<div class="panel">
+<h3>Resumo financeiro</h3>
+<div class="mini-stats">
+<div><span>Receitas recebidas</span><b id="dash-recebido">R$ 0,00</b></div>
+<div><span>A receber</span><b id="dash-receber">R$ 0,00</b></div>
+<div><span>Despesas pagas</span><b id="dash-despesas">R$ 0,00</b></div>
+<div><span>Resultado realizado</span><b id="dash-resultado">R$ 0,00</b></div>
+</div>
+</div>
+<div class="panel">
+<h3>Ordens de Serviço recentes</h3>
+<div class="compact-list" id="dash-os-recentes"></div>
+</div>
+</div>
+</section>
+<section class="page hidden" id="page-clientes">
+<div class="toolbar"><input id="cliente-search" placeholder="Pesquisar cliente..."/><button class="btn primary" id="novo-cliente">+ Cliente</button></div>
+<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Tipo</th><th>Documento</th><th>Contato</th><th>Cidade/UF</th><th></th></tr></thead><tbody id="clientes-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-materiais">
+<div class="toolbar filtros-empilhados">
+<input id="material-search" placeholder="Pesquisar por código, nome, categoria ou fabricante..."/>
+<select aria-label="Filtrar materiais por categoria" id="material-categoria-filter"><option value="">Todas as categorias</option></select>
+<div class="toolbar-actions">
+<button class="btn secondary" id="abrir-catalogo-empresa" type="button">Catálogo Core-Orça</button>
+<button class="btn secondary" id="importar-csv">Importar CSV</button>
+<input accept=".csv,text/csv" hidden="" id="csv-file" type="file"/>
+<button class="btn primary" id="novo-material">+ Material</button>
+</div>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Código</th><th>Material</th><th>Categoria</th><th>UN</th><th>Estoque</th><th>Custo</th><th>Venda</th><th>Lucro</th><th>Margem</th><th></th></tr></thead><tbody id="materiais-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-lista-materiais">
+<div class="toolbar">
+<input id="lista-material-search" placeholder="Pesquisar lista, cliente ou vínculo..."/>
+<button class="btn primary" id="nova-lista-material">+ Lista de Materiais</button>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Data</th><th>Cliente</th><th>Responsável</th><th>Vínculo</th><th>Itens</th><th></th></tr></thead><tbody id="listas-materiais-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-servicos">
+<div class="toolbar"><input id="servico-search" placeholder="Pesquisar serviço..."/><button class="btn primary" id="novo-servico">+ Serviço</button></div>
+<div class="table-wrap"><table><thead><tr><th>Código</th><th>Serviço</th><th>Categoria</th><th>Unidade</th><th>Valor</th><th></th></tr></thead><tbody id="servicos-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-estoque">
+<div class="toolbar filtros-empilhados">
+<input id="estoque-search" placeholder="Pesquisar estoque..."/>
+<select aria-label="Filtrar estoque por categoria" id="estoque-categoria-filter"><option value="">Todas as categorias</option></select>
+<select aria-label="Filtrar por situação do estoque" id="estoque-situacao-filter"><option value="">Todos os estoques</option><option value="baixo">Estoque baixo</option><option value="normal">Estoque normal</option></select>
+<div class="toolbar-actions"><button class="btn primary" id="nova-movimentacao">Movimentar estoque</button></div>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Material</th><th>Atual</th><th>Mínimo</th><th>Status</th><th>Atualizado</th></tr></thead><tbody id="estoque-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-reposicao-estoque">
+<div class="page-header">
+<div><h1>Reposição de Estoque</h1><p>Materiais com estoque atual igual ou abaixo do estoque mínimo.</p></div>
+</div>
+<div class="toolbar reposicao-toolbar filtros-empilhados">
+<input autocomplete="off" id="reposicao-search" placeholder="Pesquisar por código, material, fabricante..." type="search"/>
+<select aria-label="Filtrar por categoria" id="reposicao-categoria-filter"><option value="">Todas as categorias</option></select>
+<div class="toolbar-actions reposicao-actions">
+<button class="btn secondary" id="reposicao-selecionar-todos" type="button">Selecionar todos</button>
+<button class="btn primary" id="reposicao-gerar-pdf" type="button">Gerar PDF</button>
+</div>
+</div>
+<div class="table-wrap"><table><thead><tr><th style="width:70px">Selecionar</th><th>Código</th><th>Material</th><th>Atual</th><th>Mínimo</th><th style="width:130px">Quantidade</th><th>Observações</th></tr></thead><tbody id="reposicao-estoque-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-orcamentos">
+<div class="toolbar"><input id="orcamento-search" placeholder="Pesquisar orçamento ou cliente..."/><button class="btn primary" id="novo-orcamento">+ Orçamento</button></div>
+<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody id="orcamentos-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-os">
+<div class="toolbar os-toolbar filtros-empilhados">
+<input id="os-search" placeholder="Pesquisar OS ou cliente..."/>
+<select id="os-status-filter"><option value="">Todos os status</option><option value="aberta">Aberta</option><option value="em_andamento">Em andamento</option><option value="aguardando_material">Aguardando material</option><option value="concluida">Concluída</option><option value="cancelada">Cancelada</option></select>
+<div class="toolbar-actions"><button class="btn primary" id="nova-os">+ Ordem de Serviço</button></div>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Abertura</th><th>Responsável</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody id="os-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-agenda">
+<div class="toolbar"><input id="agenda-search" placeholder="Pesquisar compromisso, cliente ou responsável..."/><button class="btn primary" id="novo-agendamento">+ Agendamento</button></div>
+<div class="table-wrap"><table><thead><tr><th>Data/Hora</th><th>Compromisso</th><th>Cliente</th><th>Responsável</th><th>Status</th><th></th></tr></thead><tbody id="agenda-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-financeiro">
+<div class="stats finance-stats">
+<article><span>A receber</span><strong id="fin-receber">R$ 0,00</strong></article>
+<article><span>Recebido</span><strong id="fin-recebido">R$ 0,00</strong></article>
+<article><span>Vencido</span><strong id="fin-vencido">R$ 0,00</strong></article>
+</div>
+<div class="toolbar"><input id="financeiro-search" placeholder="Pesquisar lançamento, cliente ou status..."/><button class="btn primary" id="novo-lancamento">+ Lançamento</button></div>
+<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Cliente</th><th>Vencimento</th><th>Valor</th><th>Pagamento</th><th>Status</th><th></th></tr></thead><tbody id="financeiro-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-notas-fiscais"><div class="page-header"><div><h1>Notas Fiscais</h1><p>Programação, documentos vinculados e histórico fiscal.</p></div><button class="btn primary" onclick="fiscalNova()">+ Nova programação</button></div><div class="panel"><p class="muted" id="fiscal-aviso">Emissão externa ainda não configurada. Nenhuma nota será transmitida automaticamente.</p><div class="toolbar"><input id="fiscal-busca" oninput="fiscalRender()" placeholder="Pesquisar cliente, documento ou status"/><button class="btn secondary" onclick="fiscalLoad()">Atualizar</button></div><div class="table-wrap"><table><thead><tr><th>Programação</th><th>Documento</th><th>Cliente</th><th>Valor</th><th>Status</th><th>Nota / arquivos</th><th>Ações</th></tr></thead><tbody id="fiscal-rows"></tbody></table></div></div><div class="panel" id="nfse-autorizadas-panel"><h3>NFS-e autorizadas — Homologação</h3><p class="muted">Consulta de documentos de teste armazenados. Nenhuma emissão será realizada.</p><button class="btn secondary" id="nfse-consultar" type="button">Consultar notas autorizadas</button><p id="nfse-integracao-status" role="status"></p><div id="nfse-autorizadas"></div></div><div class="panel"><h3>Assinatura digital de documentos</h3><p>Vincule um PDF final a um orçamento, recibo, OS ou lista de materiais.</p><button class="btn secondary" onclick="fiscalAssinar()">Solicitar assinatura</button></div></section><section class="page hidden" id="page-cobrancas">
+<div class="toolbar"><input id="cobranca-search" placeholder="Pesquisar cobrança, cliente ou recibo..."/><button class="btn primary" id="nova-cobranca">+ Nova cobrança</button></div>
+<div class="stats finance-stats"><article><span>Programadas</span><strong id="cob-programadas">0</strong></article><article><span>Prontas para envio</span><strong id="cob-prontas">0</strong></article><article><span>Enviadas</span><strong id="cob-enviadas">0</strong></article></div>
+<div class="table-wrap"><table><thead><tr><th>Data sugerida</th><th>Cliente</th><th>Recibo / Parcela</th><th>Valor</th><th>Status</th><th></th></tr></thead><tbody id="cobrancas-table"></tbody></table></div>
+<p class="muted">O envio abre a conversa no WhatsApp convencional com a mensagem preenchida. Você confirma o envio no próprio aplicativo. Anexos devem ser selecionados manualmente na conversa.</p>
+</section>
+<section class="page hidden" id="page-recibos">
+<div class="toolbar"><input id="recibo-search" placeholder="Pesquisar recibo ou cliente..."/><button class="btn primary" id="novo-recibo">+ Recibo</button></div>
+<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Emissão</th><th>Total</th><th>Pago</th><th>Status</th><th></th></tr></thead><tbody id="recibos-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-tecnicos">
+<div class="toolbar"><input id="tecnico-search" placeholder="Pesquisar técnico..."/><button class="btn primary" id="novo-tecnico">+ Técnico</button></div>
+<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Função</th><th>Telefone</th><th>E-mail</th><th>Status</th><th></th></tr></thead><tbody id="tecnicos-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-fornecedores">
+<div class="toolbar"><input id="fornecedor-search" placeholder="Pesquisar fornecedor..."/><button class="btn primary" id="novo-fornecedor">+ Fornecedor</button></div>
+<div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th>CNPJ/CPF</th><th>Contato</th><th>Cidade/UF</th><th></th></tr></thead><tbody id="fornecedores-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-compras">
+<div class="toolbar"><input id="compra-search" placeholder="Pesquisar compra ou fornecedor..."/><button class="btn primary" id="nova-compra">+ Compra</button></div>
+<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Fornecedor</th><th>Data</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody id="compras-table"></tbody></table></div>
+</section>
+<section class="page hidden" id="page-relatorios">
+<div class="panel">
+<h3>Relatórios gerenciais</h3>
+<div class="report-filters">
+<label>De <input id="rel-inicio" type="date"/></label>
+<label>Até <input id="rel-fim" type="date"/></label>
+<button class="btn primary" id="rel-aplicar">Aplicar</button>
+<button class="btn secondary" id="rel-export-fin">Exportar financeiro CSV</button>
+<button class="btn secondary" id="rel-export-os">Exportar OS CSV</button>
+<button class="btn secondary" id="rel-export-mat">Exportar materiais CSV</button>
+</div>
+<div class="stats">
+<article><span>Receitas recebidas</span><strong id="rel-receitas">R$ 0,00</strong></article>
+<article><span>Despesas pagas</span><strong id="rel-despesas">R$ 0,00</strong></article>
+<article><span>Resultado</span><strong id="rel-resultado">R$ 0,00</strong></article>
+<article><span>OS concluídas</span><strong id="rel-os">0</strong></article>
+</div>
+<div class="dashboard-grid">
+<div class="panel"><h3>Financeiro por status</h3><div class="compact-list" id="rel-fin-status"></div></div>
+<div class="panel"><h3>Materiais com estoque baixo</h3><div class="compact-list" id="rel-low-stock"></div></div>
+</div>
+</div>
+</section>
+<section class="page hidden manager-only" id="page-cargos">
+<div class="panel">
+<h3>Cargos e permissões</h3>
+<p class="muted">Gerente possui acesso total à empresa. Para colaboradores, crie cargos e marque exatamente os módulos liberados.</p>
+<div class="toolbar"><input id="cargo-search" placeholder="Pesquisar cargo..."/><button class="btn primary" id="novo-cargo">+ Cargo</button></div>
+<div class="table-wrap"><table><thead><tr><th>Cargo</th><th>Descrição</th><th>Permissões</th><th></th></tr></thead><tbody id="cargos-table"></tbody></table></div>
+</div>
+</section>
+<section class="page hidden platform-only" id="page-admin-manutencao"><div class="page-header"><h1>Manutenção geral</h1></div><div class="panel maintenance-admin-panel">
+<div class="panel-head"><div><h3>Manutenção geral do sistema</h3><p class="muted">Controle a disponibilidade do Core-Orça para todas as empresas. O Administrador da Plataforma permanece com acesso.</p></div><span class="maintenance-status-badge" id="maintenance-status-badge">Consultando...</span></div>
+<div class="maintenance-admin-status" id="maintenance-admin-status">Carregando estado da manutenção...</div>
+<div class="toolbar maintenance-actions"><button class="btn danger" id="maintenance-enable" type="button">Ativar manutenção geral</button><button class="btn secondary" id="maintenance-disable" type="button">Desativar manutenção</button><button class="btn secondary" id="maintenance-refresh" type="button">Atualizar estado</button></div>
+<p class="muted small">A ativação bloqueia o uso da aplicação para usuários de empresas, inclusive sessões já abertas, após a próxima verificação automática (até 15 segundos).</p>
+</div></section><section class="page hidden platform-only" id="page-admin-avisos"><div class="page-header"><h1>Avisos de manutenção</h1></div><div class="panel">
+<div class="panel-head"><div><h3>Avisos de manutenções futuras</h3><p class="muted">Cadastre comunicados com data e horário. O aviso não ativa automaticamente o bloqueio geral.</p></div></div>
+<form class="maintenance-notice-form" id="maintenance-notice-form">
+<div class="form-grid"><label class="span-2">Título do aviso*<input id="maintenance-notice-title" maxlength="120" placeholder="Ex.: Atualização programada do sistema" required=""/></label><label>Início previsto*<input id="maintenance-notice-start" required="" type="datetime-local"/></label><label>Término previsto<input id="maintenance-notice-end" type="datetime-local"/></label><label>Exibir aviso a partir de (horas antes)<input id="maintenance-notice-lead" max="720" min="0" type="number" value="24"/></label><label class="span-2">Mensagem<textarea id="maintenance-notice-message" maxlength="1000" placeholder="Descreva o impacto e as orientações aos usuários." rows="3"></textarea></label></div>
+<div class="modal-actions"><button class="btn primary" type="submit">Salvar aviso</button><button class="btn secondary" hidden="" id="maintenance-notice-cancel" type="button">Cancelar edição</button></div>
+</form>
+<div class="table-wrap"><table><thead><tr><th>Aviso</th><th>Início</th><th>Término</th><th>Antecedência</th><th>Status</th><th>Ações</th></tr></thead><tbody id="maintenance-notices-table"><tr><td colspan="6">Carregando avisos...</td></tr></tbody></table></div>
+</div></section><section class="page hidden platform-only" id="page-admin-empresas"><div class="page-header"><h1>Empresas e Licenças</h1></div><div class="panel platform-only">
+<div class="panel-head"><div><h3>Empresas e Licenças</h3><p class="muted">Administração comercial do Core-Orça: cadastre empresas, defina licenças, validade e situação de acesso. Os dados internos de cada empresa permanecem isolados.</p></div><button class="btn primary" id="nova-empresa-saas">+ Empresa</button></div>
+<div class="saas-owner-card">
+<div><span class="muted">Administrador da plataforma</span><strong id="saas-admin-email">admin@coreorca.com.br</strong></div>
+<div><span class="muted">Empresa administradora</span><strong>Administração Core Orça</strong></div>
+</div>
+<div class="stats">
+<article><span>Empresas</span><strong id="saas-empresas">0</strong></article>
+<article><span>Licenças contratadas</span><strong id="saas-licencas">0</strong></article>
+<article><span>Licenças com e-mail</span><strong id="saas-usuarios">0</strong></article>
+</div>
+<div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Documento</th><th>Responsável</th><th>Status</th><th>Licenças</th><th>Em uso</th><th>Logadas</th><th>Validade</th><th>Ações</th></tr></thead><tbody id="saas-table"></tbody></table></div>
+</div></section>
+<section class="page hidden admin-only" id="page-usuarios">
+<div class="panel">
+<h3>Perfis e permissões</h3>
+<p class="muted">Cadastre os usuários da empresa. O Gerente pode liberar acesso por cargo. O login precisa existir no Supabase Auth.</p>
+<div class="toolbar"><input id="usuario-search" placeholder="Pesquisar usuário..."/><button class="btn primary" id="novo-usuario">+ Perfil de usuário</button></div>
+<div class="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Cargo</th><th>Status</th><th></th></tr></thead><tbody id="usuarios-table"></tbody></table></div>
+</div>
+</section>
+<section class="page hidden" id="page-levantamento"><h2>Levantamento em Obra</h2><p class="muted">Registre fotografias, materiais e pendências vinculadas aos seus clientes e esquemas verticais.</p><div id="lev-conteudo"></div></section>
+<section class="page hidden" id="page-unifilar">
+<div class="panel obra-eletrica-page oe-v052">
+<div class="oe-head">
+<div><div class="oe-kicker">INSTALAÇÃO ELÉTRICA</div><h2>Esquema Vertical</h2><p>Organize a obra por pavimentos, locais, quadros e componentes vinculados ao banco de materiais.</p></div>
+<div class="oe-head-actions"><button class="btn primary" id="oe-new">+ Novo</button><button class="btn secondary" id="oe-open">Abrir obra</button></div>
+</div>
+<div class="oe-empty" id="oe-empty"><div class="oe-empty-icon">▥</div><b>Nenhum esquema vertical aberto</b><span>Crie uma nova obra ou abra um esquema existente para começar.</span><div class="oe-empty-actions"><button class="btn primary" data-oe-main="new">+ Novo esquema</button><button class="btn secondary" data-oe-main="open">Abrir esquema</button></div></div>
+<div class="hidden" id="oe-work">
+<div class="oe-summary"><div><small>OBRA</small><b id="oe-title">-</b></div><div><small>CLIENTE</small><b id="oe-client">-</b></div><div><small>PAVIMENTOS</small><b id="oe-floor-count">0</b></div><div><small>COMPONENTES</small><b id="oe-item-count">0</b></div></div>
+<div class="oe-commandbar">
+<div class="oe-command-group"><span>CADASTRAR</span><button class="btn primary" id="oe-add-floor">+ Pavimento</button><button class="btn secondary" id="oe-add-apartment">+ Apartamento</button><button class="btn secondary" id="oe-add-board">+ Quadro / Equipamento</button><button class="btn secondary" id="oe-add-component">+ Componente</button></div>
+<div class="oe-command-group oe-command-right"><span>DOCUMENTOS</span><button class="btn secondary" id="oe-materials">Lista de Materiais</button><button class="btn secondary" id="oe-pdf">PDF</button></div>
+</div>
+<div class="oe-config-row"><div class="oe-options"><b>Características da obra</b><label><input data-oe-option="subestacao" type="checkbox"/> Subestação</label><label><input data-oe-option="lazer" type="checkbox"/> Lazer</label><label><input data-oe-option="gerador" type="checkbox"/> Gerador</label><label><input data-oe-option="barramento_blindado" type="checkbox"/> Barramento blindado</label></div><div class="oe-work-actions"><button class="action-btn" id="oe-edit-work">Editar obra</button><button class="action-btn" id="oe-save">Salvar opções</button><button class="action-btn danger" id="oe-delete-work">Excluir obra</button></div></div>
+<div class="oe-floors" id="oe-floors"></div>
+</div>
+</div>
+</section>
+<section class="page hidden manager-only" id="page-notificacoes">
+<div class="panel config-panel notification-settings-panel">
+<div class="page-header"><div><h1>Notificações</h1><p>Defina quais avisos os usuários da empresa recebem no Core Orça e também por e-mail.</p></div></div>
+<div class="notification-user-row"><label>Usuário<select id="notif-user"></select></label></div>
+<div class="table-wrap notification-table-wrap"><table class="notification-table"><thead><tr><th>Notificação</th><th>No sistema</th><th>Por e-mail</th></tr></thead><tbody id="notif-settings-body"></tbody></table></div>
+<div class="modal-actions"><button class="btn primary" id="notif-save" type="button">Salvar notificações</button></div>
+</div>
+</section>
+<section class="page hidden admin-only" id="page-configuracoes">
+<div class="toolbar"><button class="btn secondary" data-config-tab="dados">Dados da empresa</button><button class="btn secondary" data-config-tab="cobranca">Mensagem de cobrança</button><button class="btn secondary" data-config-tab="certificado">Certificado digital</button></div>
+<div class="panel config-panel" data-config-panel="dados">
+<h3>Dados da empresa</h3>
+<p class="muted">Esses dados serão usados nos documentos de orçamento e ordem de serviço.</p>
+<form id="empresa-form">
+<div class="form-grid">
+<label>Nome fantasia<input id="emp-nome"/></label><label>Logo da empresa<input accept="image/png,image/jpeg,image/webp" id="emp-logo" type="file"/></label>
+<label>Razão social<input id="emp-razao"/></label>
+<label>CNPJ<input data-mask="cnpj" id="emp-cnpj" inputmode="numeric"/></label>
+<label>Telefone<input data-mask="phone" id="emp-telefone" inputmode="numeric"/></label>
+<label>E-mail<input id="emp-email" type="email"/></label>
+<label>CEP<input data-mask="cep" id="emp-cep" inputmode="numeric"/></label>
+<label class="span-2">Endereço<input id="emp-endereco"/></label>
+<label>Cidade<input id="emp-cidade"/></label>
+<label>UF<input id="emp-uf" maxlength="2"/></label>
+<label class="span-2">Rodapé dos documentos<textarea id="emp-rodape" rows="3"></textarea></label>
+</div>
+<div class="modal-actions"><button class="btn primary">Salvar configurações</button></div>
+</form>
+</div>
+<div class="panel config-panel hidden" data-config-panel="certificado"><h3>Fiscal e certificado digital — V058.4</h3><form id="fiscal-config-form"><div class="form-grid"><label>Emissor<input readonly="" value="Emissor Nacional de NFS-e"/></label><label>UF<select id="fiscal-uf" required=""></select></label><label>Município<select id="fiscal-municipio" required=""></select></label><label>Regime tributário<select id="fiscal-regime" required=""><option value="MEI">MEI</option><option value="SN">Simples Nacional</option><option value="LP">Lucro Presumido</option><option value="LR">Lucro Real</option></select></label><label>Inscrição municipal<input id="fiscal-im"/></label><label>Código nacional do serviço<input id="fiscal-ctn" maxlength="6" pattern="[0-9]{6}" required=""/></label><label>Código municipal do serviço<input id="fiscal-ctm"/></label><label>Ambiente<select id="fiscal-amb"><option value="restrita">Produção restrita (testes)</option><option value="producao">Produção (preferência, transmissão desativada)</option></select></label></div><div class="modal-actions"><button class="btn primary">Salvar dados fiscais</button></div></form><hr/><h3>Certificado digital A1</h3><p class="muted" id="fiscal-cert-status">Consulte o estado do certificado.</p><pre aria-live="polite" hidden="" id="fiscal-cert-diagnostic" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><button class="btn" id="fiscal-mtls-test" onclick="fiscalTestMTLS()" type="button">Executar diagnóstico SEFIN (homologação)</button><p id="fiscal-mtls-result" role="status"></p><form id="fiscal-cert-form"><div class="form-grid"><label>Arquivo A1 (.pfx / .p12)<input accept=".pfx,.p12" id="fiscal-cert-file" required="" type="file"/></label><label>Senha do certificado<input autocomplete="off" id="fiscal-cert-password" required="" type="password"/></label></div><div class="modal-actions"><button class="btn primary">Importar certificado</button><button class="btn secondary" onclick="fiscalCertStatus()" type="button">Consultar</button></div></form></div><div class="panel config-panel hidden" data-config-panel="cobranca"><h3>Mensagem de cobrança padrão</h3><p class="muted">Variáveis: {cliente}, {recibo}, {valor}, {vencimento}, {parcela}, {empresa}.</p><form id="cobranca-config-form"><label>Mensagem<textarea id="emp-cobranca" required="" rows="10"></textarea></label><div class="modal-actions"><button class="btn primary">Salvar mensagem</button></div></form></div>
+</section>
+<section class="page hidden" id="page-suporte"><div class="page-header"><div><h1>Suporte</h1><p>Abra um chamado e acompanhe as respostas da equipe Core-Orça.</p></div><button class="btn primary" id="support-new-ticket" type="button">+ Novo chamado</button></div><div class="support-layout"><div class="panel support-list-panel"><h3>Meus chamados</h3><div class="support-ticket-list" id="support-user-tickets"><p class="muted">Carregando chamados...</p></div></div><div class="panel support-chat-panel"><div id="support-user-chat"><div class="support-empty">Selecione um chamado ou abra um novo para conversar com o suporte.</div></div></div></div></section><section class="page hidden platform-only" id="page-admin-chamados"><div class="page-header"><div><h1>Chamados de suporte</h1><p>Atenda solicitações enviadas pelos usuários do Core-Orça.</p></div><button class="btn secondary" id="support-admin-refresh" type="button">Atualizar chamados</button></div><div class="support-layout"><div class="panel support-list-panel"><div class="toolbar"><input id="support-admin-search" placeholder="Pesquisar por usuário, empresa ou assunto..."/><select id="support-admin-status"><option value="">Todos os status</option><option value="aberto">Abertos</option><option value="em_atendimento">Em atendimento</option><option value="aguardando_usuario">Aguardando usuário</option><option value="resolvido">Resolvidos</option></select></div><div class="support-ticket-list" id="support-admin-tickets"><p class="muted">Carregando chamados...</p></div></div><div class="panel support-chat-panel"><div id="support-admin-chat"><div class="support-empty">Selecione um chamado para visualizar a conversa.</div></div></div></div></section><section class="page hidden platform-only" id="page-catalogo-base">
+<div class="page-header"><div><h1>Banco de Dados Padrão</h1><p>Gerencie os materiais oficiais do Core-Orça e consulte os materiais cadastrados pelas empresas. Somente os registros do banco padrão podem ser editados.</p></div><button class="btn secondary" id="catalogo-atualizar">Atualizar listas</button></div>
+<div class="panel">
+<div class="panel-head"><div><h3>Materiais do banco padrão</h3><p class="muted">Estes materiais são compartilhados como referência para todas as empresas. Você pode criar, editar ou excluir registros padrão.</p></div><button class="btn primary" id="catalogo-novo">+ Material padrão</button></div>
+<div class="catalog-filters"><input id="catalogo-busca" placeholder="Pesquisar no banco padrão por código, descrição, categoria ou fabricante..."/><select id="catalogo-categoria-filter"><option value="">Todas as categorias</option></select></div>
+<div class="table-wrap"><table><thead><tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Unidade</th><th>Fabricante</th><th>Ações</th></tr></thead><tbody id="catalogo-table"></tbody></table></div><div class="catalog-pagination" id="catalogo-pagination"><span class="muted">0 materiais</span><div><button data-page-prev="" type="button">Anterior</button> <button data-page-next="" type="button">Próxima</button></div></div>
+</div>
+<div class="panel">
+<div class="panel-head"><div><h3>Materiais cadastrados pelas empresas</h3><p class="muted">Consulta de materiais de todas as empresas. Os cadastros de origem são somente leitura. Use “Importar para padrão” para criar uma cópia editável no banco padrão.</p></div></div>
+<div class="catalog-filters"><input id="catalogo-empresas-busca" placeholder="Pesquisar por empresa, código, material, categoria ou fabricante..."/><select id="catalogo-empresa-filter"><option value="">Todas as empresas</option></select><select id="catalogo-empresa-status-filter"><option value="">Todos os materiais</option></select></div>
+<div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Código</th><th>Material</th><th>Categoria</th><th>Fabricante</th><th>Unidade</th><th>Ação</th></tr></thead><tbody id="catalogo-empresas-table"></tbody></table></div><div class="catalog-pagination" id="catalogo-empresas-pagination"><span class="muted">0 materiais</span><div><button data-page-prev="" type="button">Anterior</button> <button data-page-next="" type="button">Próxima</button></div></div>
+</div>
 </section>
 </main>
-  </div>
-
-  <section id="maintenance-screen" class="maintenance-screen hidden" role="alert" aria-live="assertive">
-    <div class="maintenance-card"><div class="maintenance-symbol">⚙</div><p class="maintenance-kicker">CORE-ORÇA</p><h1>Sistema em manutenção</h1><p id="maintenance-screen-message">Estamos realizando uma manutenção no sistema. Tente novamente em alguns instantes.</p><p id="maintenance-screen-updated" class="muted"></p><button type="button" class="btn secondary" id="maintenance-screen-retry">Verificar novamente</button></div>
-  </section>
-  <div id="modal" class="modal hidden">
-    <div class="modal-card">
-      <div class="modal-head"><h3 id="modal-title"></h3><button id="modal-close" class="icon-btn">✕</button></div>
-      <div id="modal-body"></div>
-    </div>
-  </div>
-  <div id="toast" class="toast"></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/signature_pad@5.0.4/dist/signature_pad.umd.min.js"></script>
-  <script src="app.js"></script><script src="fiscal.js?v=059.11.30"></script>
-  <script src="levantamento.js"></script>
-  <script type="module" src="nfse-integracao.mjs?v=059.11.30"></script>
+</div>
+<section aria-live="assertive" class="maintenance-screen hidden" id="maintenance-screen" role="alert">
+<div class="maintenance-card"><div class="maintenance-symbol">⚙</div><p class="maintenance-kicker">CORE-ORÇA</p><h1>Sistema em manutenção</h1><p id="maintenance-screen-message">Estamos realizando uma manutenção no sistema. Tente novamente em alguns instantes.</p><p class="muted" id="maintenance-screen-updated"></p><button class="btn secondary" id="maintenance-screen-retry" type="button">Verificar novamente</button></div>
+</section>
+<div class="modal hidden" id="modal">
+<div class="modal-card">
+<div class="modal-head"><h3 id="modal-title"></h3><button class="icon-btn" id="modal-close">✕</button></div>
+<div id="modal-body"></div>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/signature_pad@5.0.4/dist/signature_pad.umd.min.js"></script>
+<script src="app.js"></script><script src="fiscal.js?v=059.11.30"></script>
+<script src="levantamento.js"></script>
+<script src="nfse-integracao.mjs?v=059.11.30" type="module"></script>
 </body>
 </html>

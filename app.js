@@ -451,6 +451,16 @@ function applyPermissions(){
  }
  const manager=currentUserProfile?.tipo==="gerente";
  const noAccess=!platform && (!currentUserProfile?.empresa_id || currentUserProfile?.tipo==="sem_acesso");
+ // Configurações da empresa são administrativas: gerente apenas. As abas
+ // fiscal e cobrança também dependem da liberação comercial correspondente.
+ const configTabRules={dados:manager,cobranca:manager&&companyModules?.cobrancas===true,certificado:manager&&companyModules?.notas_fiscais===true};
+ document.querySelector('[data-page="configuracoes"]')?.classList.toggle("hidden",!manager);
+ document.querySelectorAll("[data-config-tab]").forEach(btn=>btn.classList.toggle("hidden",!configTabRules[btn.dataset.configTab]));
+ document.querySelectorAll("[data-config-panel]").forEach(panel=>panel.classList.toggle("hidden",!configTabRules[panel.dataset.configPanel]));
+ if(!configTabRules[document.querySelector("[data-config-tab].active")?.dataset.configTab]){
+   const first=Object.keys(configTabRules).find(k=>configTabRules[k]);
+   document.querySelectorAll("[data-config-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.configPanel!==first));
+ }
 
  // Elementos exclusivos da plataforma: menu, páginas e painéis internos.
  // A classe também é aplicada diretamente ao painel Empresas e Licenças no HTML,
@@ -513,6 +523,7 @@ function renderDashboard(){
 }
 function navigate(page){
  if((page.startsWith("admin-")||page==="catalogo-base") && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
+ if(page==="configuracoes"&&currentUserProfile?.tipo!=="gerente")return toast("Somente o gerente da empresa pode acessar as configurações da empresa.");
  
  if(page==="notas-fiscais" && currentUserProfile?.tipo!=="gerente")return toast("Sem permissão.");
   if(!currentUserProfile?.is_platform_admin && (!commercialModuleEnabled(commercialPageKey(page)) || !commercialModuleEnabled(({cobrancas:"financeiro","reposicao-estoque":"estoque",levantamento:"unifilar"})[page]||commercialPageKey(page))))return toast("Módulo não contratado.");
@@ -984,7 +995,11 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 function renderCargos(){const q=$("cargo-search").value,rows=cargos.filter(c=>smartSearch(c,q));$("cargos-table").innerHTML=rows.map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.descricao||"-")}</td><td>${Object.keys(c.permissoes||{}).filter(k=>c.permissoes[k]?.read||c.permissoes[k]===true).map(statusLabel).join(", ")||"Sem acesso"}</td><td><button class="action-btn" onclick="cargoForm(cargos.find(x=>x.id==='${c.id}'))">Editar</button></td></tr>`).join("")||'<tr><td colspan="4">Nenhum cargo personalizado.</td></tr>'}
 function cargoForm(c={}){
- const p=c.permissoes||{};openModal(c.id?"Editar cargo":"Novo cargo",`<form id="entity-form"><div class="form-grid"><label>Nome*<input id="f-nome" required value="${esc(c.nome)}"></label><label>Descrição<input id="f-desc" value="${esc(c.descricao)}"></label></div><div class="permission-grid">${permissionModules.map(m=>`<div class="permission-card"><b>${statusLabel(m)}</b><label><input type="checkbox" data-pm="${m}" data-pa="read" ${p[m]?.read||p[m]===true?"checked":""}> Visualizar</label><label><input type="checkbox" data-pm="${m}" data-pa="write" ${p[m]?.write?"checked":""}> Criar/editar</label><label><input type="checkbox" data-pm="${m}" data-pa="delete" ${p[m]?.delete?"checked":""}> Excluir</label></div>`).join("")}</div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">Salvar</button></div></form>`);
+ const p=c.permissoes||{};
+ // O gerente só configura permissões dentro dos módulos liberados pelo
+ // Administrador da Plataforma para a empresa atual.
+ const allowedModules=permissionModules.filter(m=>m!=="admin_plataforma"&&companyModules?.[m]===true);
+ openModal(c.id?"Editar cargo":"Novo cargo",`<form id="entity-form"><div class="form-grid"><label>Nome*<input id="f-nome" required value="${esc(c.nome)}"></label><label>Descrição<input id="f-desc" value="${esc(c.descricao)}"></label></div><p class="permission-note">São exibidos somente os módulos liberados para esta empresa pelo Administrador da Plataforma.</p><div class="permission-grid">${allowedModules.map(m=>`<div class="permission-card"><b>${statusLabel(m)}</b><label><input type="checkbox" data-pm="${m}" data-pa="read" ${p[m]?.read||p[m]===true?"checked":""}> Visualizar</label><label><input type="checkbox" data-pm="${m}" data-pa="write" ${p[m]?.write?"checked":""}> Criar/editar</label><label><input type="checkbox" data-pm="${m}" data-pa="delete" ${p[m]?.delete?"checked":""}> Excluir</label></div>`).join("")||'<p class="muted">Nenhum módulo foi liberado para esta empresa.</p>'}</div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary" ${allowedModules.length?"":"disabled"}>Salvar</button></div></form>`);
  $("entity-form").onsubmit=async e=>{e.preventDefault();const perms={};document.querySelectorAll("[data-pm]").forEach(x=>{perms[x.dataset.pm]??={};perms[x.dataset.pm][x.dataset.pa]=x.checked});const obj={nome:$("f-nome").value.trim(),descricao:$("f-desc").value.trim(),permissoes:perms};const {data,error}=await sb.rpc("salvar_cargo_v155",{p_id:c.id||null,p_nome:obj.nome,p_descricao:obj.descricao||null,p_permissoes:obj.permissoes});if(error)return toast(error.message);closeModal();await loadCargos();renderCargos();toast("Cargo salvo")};
 }
 
@@ -1257,7 +1272,7 @@ function renderEmpresa(){
  $("emp-nome").value=e.nome_fantasia||"";$("emp-razao").value=e.razao_social||"";$("emp-cnpj").value=e.cnpj||"";$("emp-telefone").value=e.telefone||"";$("emp-email").value=e.email||"";$("emp-cep").value=e.cep||"";$("emp-endereco").value=e.endereco||"";$("emp-cidade").value=e.cidade||"";$("emp-uf").value=e.uf||"";$("emp-rodape").value=e.rodape_documentos||"";
 }
 async function saveEmpresa(e){
- e.preventDefault();const obj={nome_fantasia:$("emp-nome").value.trim(),razao_social:$("emp-razao").value.trim(),cnpj:$("emp-cnpj").value.trim(),telefone:$("emp-telefone").value.trim(),email:$("emp-email").value.trim(),cep:$("emp-cep").value.trim(),endereco:$("emp-endereco").value.trim(),cidade:$("emp-cidade").value.trim(),uf:$("emp-uf").value.trim().toUpperCase(),rodape_documentos:$("emp-rodape").value.trim()};
+ e.preventDefault();if(currentUserProfile?.tipo!=="gerente")return toast("Somente o gerente da empresa pode alterar os dados da empresa.");const obj={nome_fantasia:$("emp-nome").value.trim(),razao_social:$("emp-razao").value.trim(),cnpj:$("emp-cnpj").value.trim(),telefone:$("emp-telefone").value.trim(),email:$("emp-email").value.trim(),cep:$("emp-cep").value.trim(),endereco:$("emp-endereco").value.trim(),cidade:$("emp-cidade").value.trim(),uf:$("emp-uf").value.trim().toUpperCase(),rodape_documentos:$("emp-rodape").value.trim()};
  const logo=$("emp-logo")?.files?.[0];if(logo){const ext=(logo.name.split(".").pop()||"png").toLowerCase(),path=`empresa/logo.${ext}`;const up=await sb.storage.from("empresa-assets").upload(path,logo,{upsert:true,contentType:logo.type});if(up.error)return toast("Logo: "+up.error.message);const {data:u}=sb.storage.from("empresa-assets").getPublicUrl(path);obj.logo_url=u.publicUrl}
  let r;if(empresa?.id)r=await sb.from("empresa_config").update(obj).eq("id",empresa.id);else r=await sb.from("empresa_config").insert(obj);
  if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Configurações salvas");
@@ -2326,7 +2341,7 @@ setTimeout(()=>{const binds={
  Object.entries(binds).forEach(([id,fn])=>{const el=$(id);if(el)el.onclick=e=>{e.preventDefault();fn()}});renderUnifilar();
 },50);
 
- document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab)};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(!can("configuracoes","write"))return toast("Sem permissão.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id):await sb.from("empresa_config").insert({...obj,empresa_id:currentUserProfile.empresa_id});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});
+ document.addEventListener("DOMContentLoaded",()=>{for(const b of document.querySelectorAll("[data-config-tab]"))b.onclick=()=>{if(b.classList.contains("hidden"))return;for(const p of document.querySelectorAll("[data-config-panel]"))p.classList.toggle("hidden",p.dataset.configPanel!==b.dataset.configTab);document.querySelectorAll("[data-config-tab]").forEach(x=>x.classList.toggle("active",x===b))};$("cobranca-config-form").onsubmit=async e=>{e.preventDefault();if(currentUserProfile?.tipo!=="gerente"||companyModules?.cobrancas!==true)return toast("Recurso não liberado para este usuário ou empresa.");const obj={mensagem_cobranca_padrao:$("emp-cobranca").value.trim()};const r=empresa?.id?await sb.from("empresa_config").update(obj).eq("id",empresa.id):await sb.from("empresa_config").insert({...obj,empresa_id:currentUserProfile.empresa_id});if(r.error)return toast(r.error.message);await loadEmpresa();renderEmpresa();toast("Mensagem padrão salva.");};});
 
 
 /* V067 — Chamados de suporte com anexos privados */

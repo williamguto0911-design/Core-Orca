@@ -1,4 +1,4 @@
-/* Core Orça V069 — sincronização recibo/financeiro, edição da agenda e correção de fotos da OS */
+/* Core Orça V070 — chamados internos, cargos e RLS de fotos */
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
@@ -8,6 +8,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let lmEditingIndex=-1, editorEditingIndex=-1;
 let clientes=[], materiais=[], servicos=[], orcamentos=[], ordens=[], agenda=[], financeiro=[], tecnicos=[], fornecedores=[], compras=[], usuarios=[], recibos=[], listasMateriais=[], cargos=[], empresasSaas=[], empresa=null, currentUserProfile=null, currentSession=null, currentPage="dashboard", cobrancas=[];
+let chamadosInternos=[], chamadosInternosUsuarios=[], chamadosInternosConfig={campos_obrigatorios:[]}, chamadosInternosAtivo=null, chamadosInternosNaoLidos=new Set(), chamadosUnifilares=[], chamadosLevantamentos=[];
 let editorItens=[];
 let listaMaterialItens=[];
 let singleSessionClaimed=false;
@@ -254,7 +255,7 @@ function renderCurrent(){
   if(currentPage==="agenda")renderAgenda();
   if(currentPage==="financeiro")renderFinanceiro();
   if(currentPage==="tecnicos")renderTecnicos();
-  if(currentPage==="configuracoes")renderEmpresa();
+  if(currentPage==="configuracoes"){renderEmpresa();renderChamadosConfig();}
   if(currentPage==="fornecedores")renderFornecedores();
   if(currentPage==="compras")renderCompras();
   if(currentPage==="usuarios")renderUsuarios();
@@ -267,6 +268,7 @@ function renderCurrent(){
   if(["admin-manutencao","admin-avisos"].includes(currentPage) && isAuthorizedPlatformAdmin())maintenanceAdminRefresh();
   if(currentPage==="admin-chamados" && isAuthorizedPlatformAdmin())supportLoadAdminTickets();
   if(currentPage==="suporte")supportLoadUserTickets();
+  if(currentPage==="chamados-internos")chamadosInternosLoad();
   if(currentPage==="catalogo-base"){renderCatalogoBase()}
   if(currentPage==="unifilar")renderUnifilar();
   if(currentPage==="levantamento")levInit();
@@ -323,7 +325,7 @@ async function loadCurrentProfile(user){
  try{
    const {data:vinculo,error}=await sb.from("empresa_usuarios")
      .select("id,empresa_id,nome,email,tipo,cargo_id,ativo,deve_trocar_senha")
-     .eq("auth_user_id",user.id).eq("ativo",true).limit(1).maybeSingle();
+     .eq("auth_user_id",user.id).eq("ativo",true).order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(error)throw error;
    if(vinculo){
      let cargoPermissions=rpcData?.permissions||{};
@@ -453,8 +455,9 @@ function applyPermissions(){
  const noAccess=!platform && (!currentUserProfile?.empresa_id || currentUserProfile?.tipo==="sem_acesso");
  // Configurações da empresa são administrativas: gerente apenas. As abas
  // fiscal e cobrança também dependem da liberação comercial correspondente.
- const configTabRules={dados:manager,cobranca:manager&&companyModules?.cobrancas===true,certificado:manager&&companyModules?.notas_fiscais===true};
+ const configTabRules={dados:manager,cobranca:manager&&companyModules?.cobrancas===true,certificado:manager&&companyModules?.notas_fiscais===true,chamados:manager};
  document.querySelector('[data-page="configuracoes"]')?.classList.toggle("hidden",!manager);
+ document.querySelector('[data-page="chamados-internos"]')?.classList.toggle("hidden",platform||noAccess);
  document.querySelectorAll("[data-config-tab]").forEach(btn=>btn.classList.toggle("hidden",!configTabRules[btn.dataset.configTab]));
  document.querySelectorAll("[data-config-panel]").forEach(panel=>panel.classList.toggle("hidden",!configTabRules[panel.dataset.configPanel]));
  if(!configTabRules[document.querySelector("[data-config-tab].active")?.dataset.configTab]){
@@ -524,6 +527,7 @@ function renderDashboard(){
 function navigate(page){
  if((page.startsWith("admin-")||page==="catalogo-base") && !isAuthorizedPlatformAdmin())return toast("Acesso exclusivo ao Administrador da Plataforma.");
  if(page==="configuracoes"&&currentUserProfile?.tipo!=="gerente")return toast("Somente o gerente da empresa pode acessar as configurações da empresa.");
+ if(page==="chamados-internos"&&(!currentUserProfile?.empresa_id||currentUserProfile?.is_platform_admin))return toast("Chamados internos disponíveis somente para usuários vinculados a uma empresa.");
  
  if(page==="notas-fiscais" && currentUserProfile?.tipo!=="gerente")return toast("Sem permissão.");
   if(!currentUserProfile?.is_platform_admin && (!commercialModuleEnabled(commercialPageKey(page)) || !commercialModuleEnabled(({cobrancas:"financeiro","reposicao-estoque":"estoque",levantamento:"unifilar"})[page]||commercialPageKey(page))))return toast("Módulo não contratado.");
@@ -532,7 +536,7 @@ function navigate(page){
   refreshNavGroups();
   if(page==="notificacoes")setTimeout(()=>openNotificationSettings(),0);
   if(page==="cobrancas")loadCobrancas().then(renderCobrancas);
-  $("page-title").textContent={dashboard:"Dashboard",clientes:"Clientes",materiais:"Materiais","lista-materiais":"Lista de Materiais",servicos:"Serviços",estoque:"Estoque","reposicao-estoque":"Reposição de Estoque",orcamentos:"Orçamentos",os:"Ordens de Serviço",agenda:"Agenda",financeiro:"Financeiro",tecnicos:"Técnicos",fornecedores:"Fornecedores",compras:"Compras",relatorios:"Relatórios",recibos:"Recibos",cobrancas:"Cobranças","notas-fiscais":"Notas Fiscais",cargos:"Cargos e Permissões","admin-plataforma":"Administração da Plataforma","admin-manutencao":"Manutenção geral","admin-avisos":"Avisos de manutenção","admin-chamados":"Chamados de suporte","admin-empresas":"Empresas e Licenças","catalogo-base":"Banco de Dados Padrão","suporte":"Suporte",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",usuarios:"Usuários",configuracoes:"Configurações"}[page];
+  $("page-title").textContent={dashboard:"Dashboard",clientes:"Clientes",materiais:"Materiais","lista-materiais":"Lista de Materiais",servicos:"Serviços",estoque:"Estoque","reposicao-estoque":"Reposição de Estoque",orcamentos:"Orçamentos",os:"Ordens de Serviço",agenda:"Agenda",financeiro:"Financeiro",tecnicos:"Técnicos",fornecedores:"Fornecedores",compras:"Compras",relatorios:"Relatórios",recibos:"Recibos",cobrancas:"Cobranças","notas-fiscais":"Notas Fiscais",cargos:"Cargos e Permissões","admin-plataforma":"Administração da Plataforma","admin-manutencao":"Manutenção geral","admin-avisos":"Avisos de manutenção","admin-chamados":"Chamados de suporte","admin-empresas":"Empresas e Licenças","catalogo-base":"Banco de Dados Padrão","suporte":"Suporte","chamados-internos":"Chamados Internos",unifilar:"Esquema Vertical",levantamento:"Levantamento em Obra",usuarios:"Usuários",configuracoes:"Configurações"}[page];
   renderCurrent();$("sidebar").classList.remove("open");
 }
 
@@ -1024,16 +1028,32 @@ async function v054PresencePulse(){
 setInterval(()=>{v054PresencePulse();monitorSingleSession();maintenancePoll();if(currentUserProfile?.is_platform_admin&&currentPage==="admin-empresas"){refreshV054AdminStats()}else if(currentUserProfile?.is_platform_admin&&["admin-manutencao","admin-avisos"].includes(currentPage)){maintenanceAdminRefresh()}else if(currentUserProfile?.is_platform_admin&&currentPage==="admin-chamados"){supportLoadAdminTickets()}},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")v054PresencePulse()});
 
-function renderCargos(){const q=$("cargo-search").value,rows=cargos.filter(c=>smartSearch(c,q));$("cargos-table").innerHTML=rows.map(c=>`<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.descricao||"-")}</td><td>${Object.keys(c.permissoes||{}).filter(k=>c.permissoes[k]?.read||c.permissoes[k]===true).map(statusLabel).join(", ")||"Sem acesso"}</td><td><button class="action-btn" onclick="cargoForm(cargos.find(x=>x.id==='${c.id}'))">Editar</button></td></tr>`).join("")||'<tr><td colspan="4">Nenhum cargo personalizado.</td></tr>'}
+function renderCargos(){
+ const q=$("cargo-search").value,rows=cargos.filter(c=>smartSearch(c,q));
+ $("cargos-table").innerHTML=rows.map(c=>{
+  const id="'"+c.id+"'";
+  return '<tr><td><b>'+esc(c.nome)+'</b></td><td>'+esc(c.descricao||"-")+'</td><td>'+Object.keys(c.permissoes||{}).filter(k=>c.permissoes[k]?.read||c.permissoes[k]===true).map(statusLabel).join(", ")+'</td><td>'+(c.recebe_notificacoes_chamados?"Sim":"Não")+'</td><td><div class="actions"><button class="action-btn" onclick="cargoForm(cargos.find(x=>x.id==='+id+'))">Editar</button><button class="action-btn danger" onclick="deleteCargoInterno('+id+')">Excluir</button></div></td></tr>';
+ }).join("")||'<tr><td colspan="5">Nenhum cargo personalizado.</td></tr>';
+}
+async function deleteCargoInterno(id){
+ const c=cargos.find(x=>x.id===id);if(!c)return;
+ if(!confirm('Excluir o cargo "'+c.nome+'"? Os usuários vinculados ficarão sem cargo, mas continuarão ativos.'))return;
+ const {error}=await sb.rpc("core_orca_excluir_cargo_v070",{p_cargo_id:id});
+ if(error)return toast("Não foi possível excluir o cargo: "+error.message);
+ await loadCargos();renderCargos();toast("Cargo excluído. Usuários vinculados ficaram sem cargo.");
+}
 function cargoForm(c={}){
  const p=c.permissoes||{};
- // O gerente só configura permissões dentro dos módulos liberados pelo
- // Administrador da Plataforma para a empresa atual.
  const allowedModules=permissionModules.filter(m=>m!=="admin_plataforma"&&companyModules?.[m]===true);
- openModal(c.id?"Editar cargo":"Novo cargo",`<form id="entity-form"><div class="form-grid"><label>Nome*<input id="f-nome" required value="${esc(c.nome)}"></label><label>Descrição<input id="f-desc" value="${esc(c.descricao)}"></label></div><p class="permission-note">São exibidos somente os módulos liberados para esta empresa pelo Administrador da Plataforma.</p><div class="permission-grid">${allowedModules.map(m=>`<div class="permission-card"><b>${statusLabel(m)}</b><label><input type="checkbox" data-pm="${m}" data-pa="read" ${p[m]?.read||p[m]===true?"checked":""}> Visualizar</label><label><input type="checkbox" data-pm="${m}" data-pa="write" ${p[m]?.write?"checked":""}> Criar/editar</label><label><input type="checkbox" data-pm="${m}" data-pa="delete" ${p[m]?.delete?"checked":""}> Excluir</label></div>`).join("")||'<p class="muted">Nenhum módulo foi liberado para esta empresa.</p>'}</div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary" ${allowedModules.length?"":"disabled"}>Salvar</button></div></form>`);
- $("entity-form").onsubmit=async e=>{e.preventDefault();const perms={};document.querySelectorAll("[data-pm]").forEach(x=>{perms[x.dataset.pm]??={};perms[x.dataset.pm][x.dataset.pa]=x.checked});const obj={nome:$("f-nome").value.trim(),descricao:$("f-desc").value.trim(),permissoes:perms};const {data,error}=await sb.rpc("salvar_cargo_v155",{p_id:c.id||null,p_nome:obj.nome,p_descricao:obj.descricao||null,p_permissoes:obj.permissoes});if(error)return toast(error.message);closeModal();await loadCargos();renderCargos();toast("Cargo salvo")};
+ const cards=allowedModules.map(m=>'<div class="permission-card"><b>'+statusLabel(m)+'</b><label><input type="checkbox" data-pm="'+m+'" data-pa="read" '+(p[m]?.read||p[m]===true?"checked":"")+'> Visualizar</label><label><input type="checkbox" data-pm="'+m+'" data-pa="write" '+(p[m]?.write?"checked":"")+'> Criar/editar</label><label><input type="checkbox" data-pm="'+m+'" data-pa="delete" '+(p[m]?.delete?"checked":"")+'> Excluir</label></div>').join("");
+ openModal(c.id?"Editar cargo":"Novo cargo",'<form id="entity-form"><div class="form-grid"><label>Nome*<input id="f-nome" required value="'+esc(c.nome||"")+'"></label><label>Descrição<input id="f-desc" value="'+esc(c.descricao||"")+'"></label></div><label class="permission-note"><input type="checkbox" id="cargo-notifica-chamados" '+(c.recebe_notificacoes_chamados?"checked":"")+'> Receber notificações de chamados internos</label><p class="permission-note">São exibidos somente os módulos liberados para esta empresa pelo Administrador da Plataforma.</p><div class="permission-grid">'+(cards||'<p class="muted">Nenhum módulo foi liberado para esta empresa.</p>')+'</div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary" '+(allowedModules.length?"":"disabled")+'>Salvar</button></div></form>');
+ $("entity-form").onsubmit=async e=>{
+  e.preventDefault();const perms={};
+  document.querySelectorAll("[data-pm]").forEach(x=>{perms[x.dataset.pm]??={};perms[x.dataset.pm][x.dataset.pa]=x.checked});
+  const {error}=await sb.rpc("salvar_cargo_chamados_v070",{p_id:c.id||null,p_nome:$("f-nome").value.trim(),p_descricao:$("f-desc").value.trim()||null,p_permissoes:perms,p_recebe_notificacoes_chamados:$("cargo-notifica-chamados").checked});
+  if(error)return toast(error.message);closeModal();await loadCargos();renderCargos();toast("Cargo salvo");
+ };
 }
-
 function renderSaasAdmin(){
  if(!currentUserProfile?.is_platform_admin)return;
  const total=empresasSaas.reduce((s,e)=>s+Number(e.licencas_max||0),0);
@@ -1318,8 +1338,9 @@ function companyHeader(){
 
 async function uploadOSPhoto(osId,file,tipo){
  if(!file)return;
- const empresaId=currentUserProfile?.empresa_id;
- if(!empresaId)return toast("Não foi possível identificar a empresa para enviar a foto.");
+ const {data:osRef,error:osRefError}=await sb.from("ordens_servico").select("id,empresa_id").eq("id",osId).single();
+ if(osRefError||!osRef?.empresa_id)return toast("Não foi possível validar a empresa desta OS: "+(osRefError?.message||"OS não encontrada."));
+ const empresaId=osRef.empresa_id;
  const tiposPermitidos={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
  const mime=String(file.type||"").toLowerCase();
  if(!tiposPermitidos[mime])return toast("Formato não permitido. Envie uma imagem JPG, PNG ou WEBP.");
@@ -1328,7 +1349,7 @@ async function uploadOSPhoto(osId,file,tipo){
  try{
   const up=await sb.storage.from("os-fotos").upload(path,file,{contentType:mime,upsert:false});
   if(up.error)return toast("Falha ao enviar a foto: "+up.error.message);
-  const {error}=await sb.from("os_fotos").insert({ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
+  const {error}=await sb.from("os_fotos").insert({empresa_id:empresaId,ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
   if(error){
    const cleanup=await sb.storage.from("os-fotos").remove([path]);
    if(cleanup.error)console.warn("Falha ao remover arquivo sem cadastro:",cleanup.error.message);
@@ -2411,6 +2432,142 @@ async function supportCreateTicket(){
    closeModal();await supportLoadUserTickets();await supportOpenUserTicket(data.id);toast("Chamado aberto. O suporte poderá responder por aqui.");
  }catch(e){console.error(e);toast("O chamado foi criado, mas houve falha ao salvar mensagem/anexos: "+e.message)}
 }
+
+const CHAMADOS_CAMPOS=[
+ {key:"prioridade",label:"Prioridade"},
+ {key:"orcamento",label:"Orçamento vinculado"},
+ {key:"ordem_servico",label:"Ordem de Serviço vinculada"},
+ {key:"recibo",label:"Recibo vinculado"},
+ {key:"esquema_unifilar",label:"Esquema vertical vinculado"},
+ {key:"levantamento",label:"Levantamento em obra vinculado"}
+];
+function chamadosCampoObrigatorio(key){return (chamadosInternosConfig?.campos_obrigatorios||[]).includes(key)}
+async function renderChamadosConfig(){
+ if(currentUserProfile?.tipo!=="gerente"||!$("chamados-config-body"))return;
+ const {data,error}=await sb.from("chamados_internos_config").select("campos_obrigatorios").maybeSingle();
+ if(error){$("chamados-config-body").innerHTML='<p class="error">Não foi possível carregar. Execute o SQL V070.</p>';return}
+ chamadosInternosConfig=data||{campos_obrigatorios:[]};
+ const opts=CHAMADOS_CAMPOS.map(c=>'<div class="permission-card"><b>'+esc(c.label)+'</b><label><input type="checkbox" data-chamado-required="'+c.key+'" '+(chamadosCampoObrigatorio(c.key)?"checked":"")+'> Obrigatório</label></div>').join("");
+ $("chamados-config-body").innerHTML='<p class="muted">Defina quais informações os colaboradores precisam preencher ao abrir um chamado. Assunto e descrição são sempre obrigatórios.</p><div class="permission-grid"><div class="permission-card"><b>Assunto</b><label><input type="checkbox" checked disabled> Sempre obrigatório</label></div><div class="permission-card"><b>Descrição</b><label><input type="checkbox" checked disabled> Sempre obrigatório</label></div>'+opts+'</div><div class="modal-actions"><button class="btn primary" type="button" onclick="chamadosSalvarConfig()">Salvar campos obrigatórios</button></div>';
+}
+async function chamadosSalvarConfig(){
+ if(currentUserProfile?.tipo!=="gerente")return toast("Somente o gerente pode alterar esta configuração.");
+ const campos=CHAMADOS_CAMPOS.filter(c=>document.querySelector('[data-chamado-required="'+c.key+'"]')?.checked).map(c=>c.key);
+ const {error}=await sb.rpc("core_orca_chamado_config_salvar_v070",{p_campos:campos});
+ if(error)return toast("Erro ao salvar configuração: "+error.message);
+ chamadosInternosConfig={campos_obrigatorios:campos};toast("Campos obrigatórios atualizados.");
+}
+async function chamadosCarregarAuxiliares(){
+ const results=await Promise.all([
+  sb.rpc("core_orca_chamado_usuarios_v070"),
+  sb.from("esquemas_unifilares").select("id,nome").order("nome"),
+  sb.from("levantamentos_obra").select("id,nome").order("nome"),
+  sb.rpc("core_orca_chamado_config_obter_v070")
+ ]);
+ if(results[0].error)throw results[0].error;chamadosInternosUsuarios=results[0].data||[];
+ if(results[1].error)throw results[1].error;chamadosUnifilares=results[1].data||[];
+ if(results[2].error)throw results[2].error;chamadosLevantamentos=results[2].data||[];
+ if(results[3].error)throw results[3].error;chamadosInternosConfig={campos_obrigatorios:results[3].data||[]};
+}
+async function chamadosInternosLoad(keepActive=true){
+ if(!currentSession?.user?.id||!currentUserProfile?.empresa_id)return;
+ try{
+  await chamadosCarregarAuxiliares();
+  const results=await Promise.all([
+   sb.from("chamados_internos").select("*").order("updated_at",{ascending:false}),
+   sb.from("chamados_internos_destinatarios").select("ticket_id,lido_em").eq("usuario_auth_id",currentSession.user.id)
+  ]);
+  if(results[0].error)throw results[0].error;if(results[1].error)throw results[1].error;
+  chamadosInternos=results[0].data||[];
+  chamadosInternosNaoLidos=new Set((results[1].data||[]).filter(x=>!x.lido_em).map(x=>x.ticket_id));
+  if(!keepActive||!chamadosInternos.some(t=>t.id===chamadosInternosAtivo))chamadosInternosAtivo=chamadosInternos[0]?.id||null;
+  chamadosInternosRender();
+  if(chamadosInternosAtivo)await chamadosInternosAbrir(chamadosInternosAtivo,false);
+ }catch(e){console.error("Chamados internos:",e);const el=$("chamados-internos-list");if(el)el.innerHTML='<p class="error">Não foi possível carregar: '+esc(e.message||e)+'. Confira se o SQL V070 foi executado.</p>';}
+}
+function chamadosInternosRender(){
+ const el=$("chamados-internos-list");if(!el)return;
+ const labels={aberto:"Aberto",em_atendimento:"Em atendimento",aguardando:"Aguardando",resolvido:"Resolvido",cancelado:"Cancelado"};
+ el.innerHTML=chamadosInternos.map(t=>{
+  const u=chamadosInternosUsuarios.find(x=>x.id===t.atribuir_usuario_id);
+  const dest=t.atribuir_tipo==="gerencia"?"Gerência":(u?.nome||"Usuário específico");
+  return '<button type="button" class="support-ticket-item '+(chamadosInternosAtivo===t.id?"active":"")+'" onclick="chamadosInternosAbrir(\''+t.id+'\')"><strong>'+esc(t.assunto)+'</strong><small>'+esc(labels[t.status]||t.status)+' · '+esc(dest)+' · '+esc(statusLabel(t.prioridade))+'</small>'+(chamadosInternosNaoLidos.has(t.id)?'<span class="badge">Nova atualização</span>':"")+'</button>';
+ }).join("")||'<p class="muted">Nenhum chamado interno encontrado.</p>';
+}
+function chamadosSelectOptions(rows,labelFn){return '<option value="">Não vincular</option>'+rows.map(x=>'<option value="'+x.id+'">'+esc(labelFn(x))+'</option>').join("")}
+async function chamadosNovo(){
+ if(!currentUserProfile?.empresa_id)return toast("Usuário sem empresa vinculada.");
+ try{await chamadosCarregarAuxiliares()}catch(e){return toast("Não foi possível carregar usuários e vínculos: "+e.message)}
+ const cfg=chamadosInternosConfig?.campos_obrigatorios||[];
+ const req=k=>cfg.includes(k)?"required":"";
+ const users=chamadosInternosUsuarios.map(u=>'<option value="'+u.id+'">'+esc(u.nome)+' — '+esc(u.tipo)+'</option>').join("");
+ const content='<form id="chamado-interno-form">'+
+ '<label>Assunto*<input id="ci-assunto" maxlength="180" required placeholder="Resuma o motivo do chamado"></label>'+
+ '<label>Descrição*<textarea id="ci-descricao" rows="5" maxlength="6000" required placeholder="Descreva a solicitação, dúvida ou problema"></textarea></label>'+
+ '<div class="form-grid">'+
+ '<label>Prioridade '+(cfg.includes("prioridade")?"*":"")+'<select id="ci-prioridade" '+req("prioridade")+'><option value="">Selecione...</option><option value="baixa">Baixa</option><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>'+
+ '<label>Encaminhar para*<select id="ci-destino" required><option value="gerencia">Gerência</option><option value="usuario">Usuário específico</option></select></label>'+
+ '<label id="ci-usuario-wrap" class="hidden">Usuário responsável*<select id="ci-usuario"><option value="">Selecione...</option>'+users+'</select></label>'+
+ '<label>Orçamento '+(cfg.includes("orcamento")?"*":"")+'<select id="ci-orcamento" '+req("orcamento")+'>'+chamadosSelectOptions(orcamentos,o=>o.numero+" · "+(o.clientes?.nome||""))+'</select></label>'+
+ '<label>Ordem de Serviço '+(cfg.includes("ordem_servico")?"*":"")+'<select id="ci-os" '+req("ordem_servico")+'>'+chamadosSelectOptions(ordens,o=>o.numero+" · "+(o.clientes?.nome||""))+'</select></label>'+
+ '<label>Recibo '+(cfg.includes("recibo")?"*":"")+'<select id="ci-recibo" '+req("recibo")+'>'+chamadosSelectOptions(recibos,r=>r.numero+" · "+money(r.total))+'</select></label>'+
+ '<label>Esquema vertical '+(cfg.includes("esquema_unifilar")?"*":"")+'<select id="ci-unifilar" '+req("esquema_unifilar")+'>'+chamadosSelectOptions(chamadosUnifilares,u=>u.nome)+'</select></label>'+
+ '<label>Levantamento '+(cfg.includes("levantamento")?"*":"")+'<select id="ci-levantamento" '+req("levantamento")+'>'+chamadosSelectOptions(chamadosLevantamentos,l=>l.nome)+'</select></label></div>'+
+ '<p class="muted small">O chamado ficará visível ao solicitante, ao responsável e aos usuários que recebem notificações pelo cargo.</p>'+
+ '<div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">Enviar chamado</button></div></form>';
+ openModal("Abrir chamado interno",content);
+ $("ci-destino").onchange=()=>{const specific=$("ci-destino").value==="usuario";$("ci-usuario-wrap").classList.toggle("hidden",!specific);$("ci-usuario").required=specific};
+ $("chamado-interno-form").onsubmit=async e=>{
+  e.preventDefault();const tipo=$("ci-destino").value,uid=$("ci-usuario").value;
+  if(tipo==="usuario"&&!uid)return toast("Selecione o usuário responsável.");
+  const obj={empresa_id:currentUserProfile.empresa_id,criado_por:currentSession.user.id,criado_por_usuario_id:currentUserProfile.usuario_empresa_id||null,
+   assunto:$("ci-assunto").value.trim(),descricao:$("ci-descricao").value.trim(),prioridade:$("ci-prioridade").value||"normal",
+   atribuir_tipo:tipo,atribuir_usuario_id:tipo==="usuario"?uid:null,orcamento_id:$("ci-orcamento").value||null,
+   ordem_servico_id:$("ci-os").value||null,recibo_id:$("ci-recibo").value||null,
+   esquema_unifilar_id:$("ci-unifilar").value||null,levantamento_id:$("ci-levantamento").value||null};
+  const {data,error}=await sb.from("chamados_internos").insert(obj).select("id").single();
+  if(error)return toast("Erro ao abrir chamado: "+error.message);
+  closeModal();chamadosInternosAtivo=data.id;await chamadosInternosLoad(false);toast("Chamado interno enviado.");
+ };
+}
+async function chamadosInternosAbrir(id,markRead=true){
+ chamadosInternosAtivo=id;const t=chamadosInternos.find(x=>x.id===id);if(!t)return;
+ if(markRead){
+  const {error}=await sb.from("chamados_internos_destinatarios").update({lido_em:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("ticket_id",id).eq("usuario_auth_id",currentSession.user.id);
+  if(error)console.warn("Marcação de leitura:",error.message);chamadosInternosNaoLidos.delete(id);
+ }
+ const {data:msgs,error}=await sb.from("chamados_internos_mensagens").select("*").eq("ticket_id",id).order("created_at");
+ if(error){$("chamados-internos-chat").innerHTML='<p class="error">'+esc(error.message)+'</p>';return}
+ const user=chamadosInternosUsuarios.find(x=>x.id===t.atribuir_usuario_id);
+ const dest=t.atribuir_tipo==="gerencia"?"Gerência":(user?.nome||"Usuário específico");
+ const manager=currentUserProfile?.tipo==="gerente",assigned=t.atribuir_usuario_id===currentUserProfile?.usuario_empresa_id,canChange=manager||assigned;
+ const statusOpts=[["aberto","Aberto"],["em_atendimento","Em atendimento"],["aguardando","Aguardando"],["resolvido","Resolvido"],["cancelado","Cancelado"]];
+ const links=[];
+ if(t.orcamento_id)links.push("Orçamento: "+(orcamentos.find(x=>x.id===t.orcamento_id)?.numero||"vinculado"));
+ if(t.ordem_servico_id)links.push("OS: "+(ordens.find(x=>x.id===t.ordem_servico_id)?.numero||"vinculada"));
+ if(t.recibo_id)links.push("Recibo: "+(recibos.find(x=>x.id===t.recibo_id)?.numero||"vinculado"));
+ if(t.esquema_unifilar_id)links.push("Esquema vertical: "+(chamadosUnifilares.find(x=>x.id===t.esquema_unifilar_id)?.nome||"vinculado"));
+ if(t.levantamento_id)links.push("Levantamento: "+(chamadosLevantamentos.find(x=>x.id===t.levantamento_id)?.nome||"vinculado"));
+ const messages=(msgs||[]).map(m=>'<article class="support-message '+(m.autor_id===currentSession.user.id?"mine":"")+'"><b>'+esc(m.autor_nome||"Usuário")+'</b><div>'+esc(m.mensagem).replace(/\n/g,"<br>")+'</div><small>'+new Date(m.created_at).toLocaleString("pt-BR")+'</small></article>').join("");
+ const statusSelect=statusOpts.map(x=>'<option value="'+x[0]+'" '+(t.status===x[0]?"selected":"")+'>'+x[1]+'</option>').join("");
+ $("chamados-internos-chat").innerHTML='<div class="support-chat"><div class="support-chat-head"><b>'+esc(t.assunto)+'</b><div>'+esc(statusLabel(t.status))+' · '+esc(dest)+' · Prioridade: '+esc(statusLabel(t.prioridade))+'</div>'+(links.length?'<small>'+esc(links.join(" | "))+'</small>':"")+'</div><div class="support-messages">'+(messages||'<p class="muted">Nenhuma mensagem até o momento.</p>')+'</div>'+
+ (canChange?'<div class="toolbar"><label>Status<select id="ci-status">'+statusSelect+'</select></label><button type="button" class="btn secondary" onclick="chamadosAtualizarStatus(\''+t.id+'\')">Atualizar status</button></div>':"")+
+ '<form class="support-reply" id="ci-reply-form"><textarea id="ci-reply" maxlength="6000" required placeholder="Escreva uma resposta ou atualização..."></textarea><div class="toolbar"><button class="btn primary">Enviar resposta</button></div></form></div>';
+ $("ci-reply-form").onsubmit=async e=>{
+  e.preventDefault();const mensagem=$("ci-reply").value.trim();if(!mensagem)return;
+  const {error}=await sb.from("chamados_internos_mensagens").insert({ticket_id:t.id,empresa_id:currentUserProfile.empresa_id,autor_id:currentSession.user.id,autor_nome:currentUserProfile.nome||currentSession.user.email,autor_tipo:manager?"gerente":"usuario",mensagem});
+  if(error)return toast("Erro ao enviar resposta: "+error.message);
+  await chamadosInternosLoad(true);toast("Resposta enviada.");
+ };
+ chamadosInternosRender();
+}
+async function chamadosAtualizarStatus(id){
+ const status=$("ci-status")?.value;if(!status)return;
+ const {error}=await sb.rpc("core_orca_chamado_status_v070",{p_ticket_id:id,p_status:status});
+ if(error)return toast("Não foi possível atualizar o status: "+error.message);
+ await chamadosInternosLoad(true);toast("Status atualizado.");
+}
+
 function supportOpenNewTicket(){openModal("Novo chamado de suporte",`<form id="support-new-form"><label>Assunto<input id="support-ticket-subject" maxlength="140" required placeholder="Ex.: Erro ao gerar orçamento"></label><label>Descreva o problema<textarea id="support-ticket-message" rows="5" maxlength="5000" required placeholder="Explique o que aconteceu e como reproduzir o problema..."></textarea></label><label>Prints / imagens<input id="support-ticket-files" type="file" accept="image/*" multiple></label><p class="muted small">Até 8 MB por imagem. Os anexos ficam privados e visíveis somente ao usuário do chamado e ao administrador da plataforma.</p><div class="modal-actions"><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button><button class="btn primary">Enviar chamado</button></div></form>`);$("support-new-form").onsubmit=e=>{e.preventDefault();supportCreateTicket()}}
 async function supportLoadUserTickets(){if(!currentSession?.user?.id)return;const {data,error}=await sb.from("core_orca_support_tickets").select("id,subject,status,created_at,updated_at").eq("user_id",currentSession.user.id).order("updated_at",{ascending:false});if(error){console.warn("Chamados do usuário:",error.message);$("support-user-tickets").innerHTML='<p class="muted">Não foi possível carregar os chamados. Verifique se a estrutura de suporte foi instalada no Supabase.</p>';return}supportUserTickets=data||[];const el=$("support-user-tickets");if(el)el.innerHTML=supportUserTickets.map(t=>`<button type="button" class="support-ticket-item ${supportActiveUserTicket===t.id?'active':''}" onclick="supportOpenUserTicket('${t.id}')"><strong>${esc(t.subject)}</strong><small>${supportStatus(t.status)} · ${supportSafeDate(t.updated_at||t.created_at)}</small></button>`).join("")||'<p class="muted">Você ainda não abriu chamados.</p>'}
 async function supportRenderMessages(ticketId,targetId,adminMode){const target=$(targetId);if(!target)return;const {data,error}=await sb.from("core_orca_support_messages").select("*").eq("ticket_id",ticketId).order("created_at");if(error){target.innerHTML=`<p class="error">Erro ao carregar conversa: ${esc(error.message)}</p>`;return}const msgs=data||[];const messageHtml=await Promise.all(msgs.map(async m=>{let imgs="";for(const a of (m.attachments||[])){const {data:u}=await sb.storage.from(SUPPORT_BUCKET).createSignedUrl(a.path,3600);if(u?.signedUrl)imgs+=`<a href="${u.signedUrl}" target="_blank" rel="noopener"><img src="${u.signedUrl}" alt="${esc(a.name||'Anexo')}" loading="lazy"></a>`}return `<article class="support-message ${m.sender_id===currentSession.user.id?'mine':''}"><b>${esc(m.sender_name||'Usuário')}</b><div>${esc(m.message||'').replace(/\n/g,'<br>')}</div>${imgs}<small>${supportSafeDate(m.created_at)}</small></article>`}));

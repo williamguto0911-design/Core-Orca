@@ -1,4 +1,4 @@
-/* Core Orça V067 — central de suporte, administração organizada e catálogo paginado */
+/* Core Orça V069 — sincronização recibo/financeiro, edição da agenda e correção de fotos da OS */
 let catalogoBase=[];
 let materiaisEmpresasAdmin=[];
 const SUPABASE_URL = "https://vihhktumvtfdcnthekic.supabase.co";
@@ -688,8 +688,10 @@ async function deleteOS(id){const o=ordens.find(x=>x.id===id);if(!o||!confirm(`E
 function renderAgenda(){
  const q=$("agenda-search").value.toLowerCase();
  const rows=agenda.filter(a=>[a.titulo,a.responsavel,a.status,a.clientes?.nome,a.ordens_servico?.numero].some(v=>String(v||"").toLowerCase().includes(q)));
- $("agenda-table").innerHTML=rows.map(a=>`<tr><td>${new Date(a.inicio).toLocaleString("pt-BR")}</td><td><b>${esc(a.titulo)}</b><br><span class="muted">${esc(a.ordens_servico?.numero||"")}</span></td><td>${esc(a.clientes?.nome||"-")}</td><td>${esc(a.responsavel||"-")}</td><td><span class="badge ${esc(a.status)}">${statusLabel(a.status)}</span></td><td><button class="action-btn" onclick="deleteAgenda('${a.id}')">Excluir</button></td></tr>`).join("")||`<tr><td colspan="6">Nenhum agendamento.</td></tr>`;
+ const podeEditar=can("agenda","write");
+ $("agenda-table").innerHTML=rows.map(a=>`<tr><td>${new Date(a.inicio).toLocaleString("pt-BR")}</td><td><b>${esc(a.titulo)}</b><br><span class="muted">${esc(a.ordens_servico?.numero||"")}</span></td><td>${esc(a.clientes?.nome||"-")}</td><td>${esc(a.responsavel||"-")}</td><td><span class="badge ${esc(a.status)}">${statusLabel(a.status)}</span></td><td><div class="actions">${podeEditar?`<button class="action-btn" onclick="editAgenda('${a.id}')">Editar</button>`:""}<button class="action-btn danger" onclick="deleteAgenda('${a.id}')">Excluir</button></div></td></tr>`).join("")||`<tr><td colspan="6">Nenhum agendamento.</td></tr>`;
 }
+
 function renderFinanceiro(){
  const q=$("financeiro-search").value.toLowerCase(), now=new Date().toISOString().slice(0,10);
  const rows=financeiro.filter(f=>[f.tipo,f.descricao,f.status,f.forma_pagamento,f.clientes?.nome,f.ordens_servico?.numero].some(v=>String(v||"").toLowerCase().includes(q)));
@@ -699,10 +701,35 @@ function renderFinanceiro(){
  const vencido=financeiro.filter(f=>f.tipo!=="despesa"&&f.status!=="pago"&&f.status!=="cancelado"&&f.vencimento&&f.vencimento<now).reduce((s,f)=>s+Number(f.valor),0);
  $("fin-receber").textContent=money(receber);$("fin-recebido").textContent=money(recebido);$("fin-vencido").textContent=money(vencido);
 }
-function agendaForm(){
- openModal("Novo agendamento",`<form id="entity-form"><div class="form-grid"><label>Título*<input id="f-titulo" required></label><label>Cliente<select id="f-cliente"><option value="">Sem cliente</option>${clientes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select></label><label>OS<select id="f-os"><option value="">Sem OS</option>${ordens.map(o=>`<option value="${o.id}">${esc(o.numero)} — ${esc(o.clientes?.nome||"")}</option>`).join("")}</select></label><label>Responsável<select id="f-responsavel"><option value="">Selecione...</option>${tecnicos.filter(t=>t.ativo).map(t=>`<option value="${esc(t.nome)}">${esc(t.nome)}</option>`).join("")}</select></label><label>Início*<input id="f-inicio" type="datetime-local" required></label><label>Fim<input id="f-fim" type="datetime-local"></label><label>Status<select id="f-status"><option value="agendado">Agendado</option><option value="confirmado">Confirmado</option><option value="concluido">Concluído</option><option value="cancelado">Cancelado</option></select></label><label class="span-2">Observações<textarea id="f-obs"></textarea></label></div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">Salvar</button></div></form>`);
- $("entity-form").onsubmit=async e=>{e.preventDefault();const obj={titulo:$("f-titulo").value.trim(),cliente_id:$("f-cliente").value||null,ordem_servico_id:$("f-os").value||null,responsavel:$("f-responsavel").value.trim(),inicio:new Date($("f-inicio").value).toISOString(),fim:$("f-fim").value?new Date($("f-fim").value).toISOString():null,status:$("f-status").value,observacoes:$("f-obs").value.trim()};const {error}=await sb.from("agenda").insert(obj);if(error)return toast(error.message);closeModal();await loadAgenda();renderAgenda();toast("Agendamento criado")};
+function agendaDateTimeLocal(value){
+ if(!value)return "";
+ const d=new Date(value);
+ if(Number.isNaN(d.getTime()))return "";
+ return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
+function agendaForm(a=null){
+ const editando=!!a?.id;
+ if(editando&&!can("agenda","write"))return toast("Você não tem permissão para editar agendamentos.");
+ openModal(editando?"Editar agendamento":"Novo agendamento",`<form id="entity-form"><div class="form-grid"><label>Título*<input id="f-titulo" required maxlength="180" value="${esc(a?.titulo||"")}"></label><label>Cliente<select id="f-cliente"><option value="">Sem cliente</option>${clientes.map(c=>`<option value="${c.id}" ${c.id===a?.cliente_id?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></label><label>OS<select id="f-os"><option value="">Sem OS</option>${ordens.map(o=>`<option value="${o.id}" ${o.id===a?.ordem_servico_id?"selected":""}>${esc(o.numero)} — ${esc(o.clientes?.nome||"")}</option>`).join("")}</select></label><label>Responsável<select id="f-responsavel"><option value="">Selecione...</option>${tecnicos.filter(t=>t.ativo).map(t=>`<option value="${esc(t.nome)}" ${t.nome===a?.responsavel?"selected":""}>${esc(t.nome)}</option>`).join("")}</select></label><label>Início*<input id="f-inicio" type="datetime-local" required value="${agendaDateTimeLocal(a?.inicio)}"></label><label>Fim<input id="f-fim" type="datetime-local" value="${agendaDateTimeLocal(a?.fim)}"></label><label>Status<select id="f-status"><option value="agendado" ${(a?.status||"agendado")==="agendado"?"selected":""}>Agendado</option><option value="confirmado" ${a?.status==="confirmado"?"selected":""}>Confirmado</option><option value="concluido" ${a?.status==="concluido"?"selected":""}>Concluído</option><option value="cancelado" ${a?.status==="cancelado"?"selected":""}>Cancelado</option></select></label><label class="span-2">Observações<textarea id="f-obs">${esc(a?.observacoes||"")}</textarea></label></div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">${editando?"Salvar alterações":"Salvar agendamento"}</button></div></form>`);
+ $("entity-form").onsubmit=async e=>{
+  e.preventDefault();
+  const inicio=$("f-inicio").value, fim=$("f-fim").value;
+  if(!inicio)return toast("Informe a data e hora de início.");
+  if(fim&&new Date(fim)<new Date(inicio))return toast("O término não pode ser anterior ao início.");
+  const obj={titulo:$("f-titulo").value.trim(),cliente_id:$("f-cliente").value||null,ordem_servico_id:$("f-os").value||null,responsavel:$("f-responsavel").value.trim(),inicio:new Date(inicio).toISOString(),fim:fim?new Date(fim).toISOString():null,status:$("f-status").value,observacoes:$("f-obs").value.trim()};
+  const {error}=editando?await sb.from("agenda").update(obj).eq("id",a.id):await sb.from("agenda").insert(obj);
+  if(error)return toast("Não foi possível salvar o agendamento: "+error.message);
+  closeModal();await loadAgenda();renderAgenda();renderDashboard();
+  toast(editando?"Agendamento atualizado.":"Agendamento criado.");
+ };
+ enhanceAllSelects($("modal-body"));
+}
+function editAgenda(id){
+ const a=agenda.find(x=>x.id===id);
+ if(!a)return toast("Agendamento não encontrado.");
+ agendaForm(a);
+}
+
 async function deleteAgenda(id){if(!confirm("Excluir agendamento?"))return;const {error}=await sb.from("agenda").delete().eq("id",id);if(error)return toast(error.message);await loadAgenda();renderAgenda()}
 function financeiroForm(){
  openModal("Novo lançamento",`<form id="entity-form"><div class="form-grid"><label>Tipo<select id="f-tipo"><option value="receita">Receita</option><option value="despesa">Despesa</option></select></label><label>Descrição*<input id="f-descricao" required></label><label>Cliente<select id="f-cliente"><option value="">Sem cliente</option>${clientes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select></label><label>OS<select id="f-os"><option value="">Sem OS</option>${ordens.map(o=>`<option value="${o.id}">${esc(o.numero)}</option>`).join("")}</select></label><label>Valor*<input id="f-valor" type="number" min="0" step="0.01" required></label><label>Vencimento<input id="f-vencimento" type="date"></label><label>Forma de pagamento<select id="f-pagamento"><option value="">Não definida</option><option value="pix">PIX</option><option value="dinheiro">Dinheiro</option><option value="cartao_credito">Cartão de crédito</option><option value="cartao_debito">Cartão de débito</option><option value="boleto">Boleto</option><option value="transferencia">Transferência</option></select></label><label>Status<select id="f-status"><option value="pendente">Pendente</option><option value="pago">Pago</option><option value="cancelado">Cancelado</option></select></label><label class="span-2">Observações<textarea id="f-obs"></textarea></label></div><div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn primary">Salvar</button></div></form>`);
@@ -857,7 +884,7 @@ function reciboForm(){
  // Atualiza resumo ao alterar itens no editor, sem mexer na estética existente.
  $("modal-body").addEventListener("change",()=>setTimeout(updateSummary,0));
  draw();
- $("entity-form").onsubmit=async e=>{e.preventDefault();if(!editorItens.length)return toast("Adicione ao menos um item.");const total=totalRecibo(),soma=pagamentos.reduce((s,p)=>s+Number(p.valor||0),0);if(!pagamentos.length)return toast("Lance um pagamento ou gere o parcelamento do saldo restante.");if(Math.abs(soma-total)>0.02)return toast("Os pagamentos e parcelas devem completar o total do recibo. Saldo não distribuído: "+money(total-soma));const tipo=$("f-vinc-tipo").value,id=$("f-vinc-id").value||null;const header={cliente_id:$("f-cliente").value,ordem_servico_id:tipo==="ordem_servico"?id:null,orcamento_id:tipo==="orcamento"?id:null,lista_materiais_id:tipo==="lista_materiais"?id:null,tipo_vinculo:tipo,data_emissao:$("f-data").value,observacoes:$("f-obs").value.trim(),total,status:pagamentos.every(p=>p.status==="pago")?"pago":"aberto"};const {data,error}=await sb.from("recibos").insert(header).select().single();if(error)return toast(error.message);let r=await sb.from("recibo_itens").insert(editorItens.map((i,n)=>({recibo_id:data.id,tipo:i.tipo,material_id:i.tipo==="material"?i.referencia_id:null,servico_id:i.tipo==="servico"?i.referencia_id:null,descricao:i.descricao,quantidade:i.quantidade,valor_unitario:i.valor_unitario,ordem:n})));if(r.error)return toast(r.error.message);r=await sb.from("recibo_pagamentos").insert(pagamentos.map((p,n)=>({recibo_id:data.id,parcela:n+1,vencimento:p.data,data_pagamento:p.status==="pago"?p.data:null,valor:p.valor,status:p.status,metodo_pagamento:p.metodo||null,observacao:p.observacao||null})));if(r.error)return toast(r.error.message);closeModal();await loadRecibos();renderRecibos();toast("Recibo criado: "+data.numero)};
+ $("entity-form").onsubmit=async e=>{e.preventDefault();if(!editorItens.length)return toast("Adicione ao menos um item.");const total=totalRecibo(),soma=pagamentos.reduce((s,p)=>s+Number(p.valor||0),0);if(!pagamentos.length)return toast("Lance um pagamento ou gere o parcelamento do saldo restante.");if(Math.abs(soma-total)>0.02)return toast("Os pagamentos e parcelas devem completar o total do recibo. Saldo não distribuído: "+money(total-soma));const tipo=$("f-vinc-tipo").value,id=$("f-vinc-id").value||null;const header={cliente_id:$("f-cliente").value,ordem_servico_id:tipo==="ordem_servico"?id:null,orcamento_id:tipo==="orcamento"?id:null,lista_materiais_id:tipo==="lista_materiais"?id:null,tipo_vinculo:tipo,data_emissao:$("f-data").value,observacoes:$("f-obs").value.trim(),total,status:pagamentos.every(p=>p.status==="pago")?"pago":(pagamentos.some(p=>p.status==="pago")?"parcial":"aberto")};const {data,error}=await sb.from("recibos").insert(header).select().single();if(error)return toast(error.message);let r=await sb.from("recibo_itens").insert(editorItens.map((i,n)=>({recibo_id:data.id,tipo:i.tipo,material_id:i.tipo==="material"?i.referencia_id:null,servico_id:i.tipo==="servico"?i.referencia_id:null,descricao:i.descricao,quantidade:i.quantidade,valor_unitario:i.valor_unitario,ordem:n})));if(r.error)return toast(r.error.message);r=await sb.from("recibo_pagamentos").insert(pagamentos.map((p,n)=>({recibo_id:data.id,parcela:n+1,vencimento:p.data,data_pagamento:p.status==="pago"?p.data:null,valor:p.valor,status:p.status,metodo_pagamento:p.metodo||null,observacao:p.observacao||null})));if(r.error)return toast(r.error.message);closeModal();await Promise.all([loadRecibos(),loadFinanceiro()]);renderRecibos();if(currentPage==="financeiro")renderFinanceiro();renderDashboard();toast("Recibo criado e lançamentos financeiros gerados: "+data.numero)};
  enhanceAllSelects($("modal-body"));
 }
 
@@ -887,8 +914,12 @@ function reciboFinanceiro(r,pags){
 async function atualizarStatusReciboFinanceiro(reciboId){
  const r=recibos.find(x=>x.id===reciboId); if(!r)return;
  const pags=await loadReciboPagamentos(reciboId); if(!pags)return;
- const f=reciboFinanceiro(r,pags),status=f.status==="Pago"?"pago":"aberto";
- await sb.from("recibos").update({status}).eq("id",reciboId); await loadRecibos();
+ const f=reciboFinanceiro(r,pags),status=f.status==="Pago"?"pago":(f.pago>0?"parcial":"aberto");
+ const {error}=await sb.from("recibos").update({status}).eq("id",reciboId);
+ if(error)console.warn("Status do recibo:",error.message);
+ await Promise.all([loadRecibos(),loadFinanceiro()]);
+ if(currentPage==="financeiro")renderFinanceiro();
+ renderDashboard();
 }
 async function gerenciarPagamentosRecibo(reciboId){
  const r=recibos.find(x=>x.id===reciboId); if(!r)return;
@@ -1287,12 +1318,29 @@ function companyHeader(){
 
 async function uploadOSPhoto(osId,file,tipo){
  if(!file)return;
- const ext=(file.name.split(".").pop()||"jpg").toLowerCase(), path=`${osId}/${crypto.randomUUID()}.${ext}`;
- const up=await sb.storage.from("os-fotos").upload(path,file,{contentType:file.type||"image/jpeg"});
- if(up.error)return toast("Foto: "+up.error.message);
- const {error}=await sb.from("os_fotos").insert({ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
- if(error)return toast(error.message);
- await addOSTimeline(osId,"foto","Foto adicionada à OS.");toast("Foto enviada");await viewOS(osId);
+ const empresaId=currentUserProfile?.empresa_id;
+ if(!empresaId)return toast("Não foi possível identificar a empresa para enviar a foto.");
+ const tiposPermitidos={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+ const mime=String(file.type||"").toLowerCase();
+ if(!tiposPermitidos[mime])return toast("Formato não permitido. Envie uma imagem JPG, PNG ou WEBP.");
+ if(file.size>10*1024*1024)return toast("A foto ultrapassa o limite de 10 MB.");
+ const path=`${empresaId}/${osId}/${crypto.randomUUID()}.${tiposPermitidos[mime]}`;
+ try{
+  const up=await sb.storage.from("os-fotos").upload(path,file,{contentType:mime,upsert:false});
+  if(up.error)return toast("Falha ao enviar a foto: "+up.error.message);
+  const {error}=await sb.from("os_fotos").insert({ordem_servico_id:osId,storage_path:path,tipo,descricao:file.name});
+  if(error){
+   const cleanup=await sb.storage.from("os-fotos").remove([path]);
+   if(cleanup.error)console.warn("Falha ao remover arquivo sem cadastro:",cleanup.error.message);
+   return toast("A imagem foi enviada, mas não foi possível vinculá-la à OS: "+error.message);
+  }
+  await addOSTimeline(osId,"foto","Foto adicionada à OS.");
+  toast("Foto enviada com sucesso.");
+  await viewOS(osId);
+ }catch(error){
+  console.error("Erro ao enviar foto da OS:",error);
+  toast("Erro ao enviar foto: "+(error?.message||"falha inesperada"));
+ }
 }
 async function deleteOSPhoto(id,path,osId){
  if(!confirm("Excluir esta foto?"))return;
@@ -1740,7 +1788,7 @@ async function viewOS(id){
  const timelineHTML=(historico||[]).map(h=>`<div class="timeline-item"><b>${esc(statusLabel(h.tipo))}</b><br>${esc(h.descricao)}<br><small>${new Date(h.created_at).toLocaleString("pt-BR")}</small></div>`).join("")||'<span class="muted">Sem histórico registrado.</span>';
  const photoCards=(fotos||[]).map(f=>{const {data:u}=sb.storage.from("os-fotos").getPublicUrl(f.storage_path);return `<div class="photo-card"><img src="${u.publicUrl}" alt="Foto da OS"><div>${esc(statusLabel(f.tipo))}<br><button class="action-btn" onclick="deleteOSPhoto('${f.id}','${f.storage_path}','${id}')">Excluir</button></div></div>`}).join("");
  openModal("Ordem de Serviço "+o.numero,`<div class="form-grid"><p><b>Cliente:</b> ${esc(o.clientes?.nome)}</p><p><b>Status:</b> ${statusLabel(o.status)}</p><p><b>Responsável:</b> ${esc(o.responsavel||"-")}</p><p><b>Total:</b> ${money(o.total)}</p><p class="span-2"><b>Local:</b> ${esc(o.local_servico||"-")}</p><p class="span-2"><b>Solicitação:</b> ${esc(o.descricao_problema||"-")}</p></div><div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${(itens||[]).map(i=>`<tr><td>${statusLabel(i.tipo)}</td><td>${esc(i.descricao)}</td><td>${i.quantidade}</td><td>${money(i.valor_unitario)}</td><td>${money(i.quantidade*i.valor_unitario)}</td></tr>`).join("")||`<tr><td colspan="5">Sem itens.</td></tr>`}</tbody></table></div>
- <div class="profit-box"><div><small>Valor da OS</small><br><b>${money(o.total)}</b></div><div><small>Custo de materiais</small><br><b>${money(custoMateriais)}</b></div><div><small>Margem bruta estimada</small><br><b>${money(lucro)}</b></div></div><h4 class="section-title">Histórico</h4><div class="timeline">${timelineHTML}</div><h4 class="section-title">Fotos</h4><div class="form-grid"><label>Tipo<select id="photo-type"><option value="antes">Antes</option><option value="durante">Durante</option><option value="depois">Depois</option></select></label><label>Adicionar foto<input id="photo-file" type="file" accept="image/*" capture="environment"></label></div><div class="photo-grid">${photoCards||'<span class="muted">Nenhuma foto.</span>'}</div>
+ <div class="profit-box"><div><small>Valor da OS</small><br><b>${money(o.total)}</b></div><div><small>Custo de materiais</small><br><b>${money(custoMateriais)}</b></div><div><small>Margem bruta estimada</small><br><b>${money(lucro)}</b></div></div><h4 class="section-title">Histórico</h4><div class="timeline">${timelineHTML}</div><h4 class="section-title">Fotos</h4><div class="form-grid"><label>Tipo<select id="photo-type"><option value="antes">Antes</option><option value="durante">Durante</option><option value="depois">Depois</option></select></label><label>Adicionar foto<input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label></div><div class="photo-grid">${photoCards||'<span class="muted">Nenhuma foto.</span>'}</div>
  <h4 class="section-title">Recibos vinculados</h4><div>${recibos.filter(r=>r.ordem_servico_id===id).map(r=>`<button class="action-btn" onclick="viewRecibo(\'${r.id}\')">${esc(r.numero)}</button>`).join(" ")||'<span class="muted">Nenhum recibo vinculado.</span>'}</div><h4 class="section-title">Assinatura</h4><p>${o.assinatura_nome?`Assinado por <b>${esc(o.assinatura_nome)}</b> em ${new Date(o.assinatura_em).toLocaleString("pt-BR")}`:"Ainda não assinada."}</p>
  ${o.status!=="concluida"&&o.status!=="cancelada"?`<div class="warning">Ao concluir, os materiais desta OS serão baixados automaticamente do estoque.</div>`:""}
  <div class="modal-actions"><button class="btn secondary" onclick="closeModal()">Fechar</button>${(o.status==="concluida"?currentUserProfile?.tipo==="gerente":(o.status!=="cancelada"&&can("os","write")))?`<button class="btn primary" onclick="editOS('${o.id}')">Editar OS</button>`:""}<button class="btn secondary" onclick="printOS('${o.id}')">PDF / Imprimir</button>${!o.assinatura_em?`<button class="btn primary" onclick="openSignature('${o.id}')">Assinar agora</button><button class="btn secondary" onclick="solicitarAssinaturaOS('${o.id}')">Solicitar assinatura por link</button>`:`<span class="badge success">Assinatura registrada</span>`}${o.status!=="concluida"&&o.status!=="cancelada"?`<button class="btn success" onclick="concluirOS('${o.id}')">Concluir OS</button>`:""}</div>`);

@@ -508,17 +508,21 @@ function applyPermissions(){
 
 async function calcularResultadoDashboard(){
  const ids=ordens.filter(o=>o.status!=="cancelada").map(o=>o.id);
- if(!ids.length){$("dash-resultado").textContent=money(0);return}
+ if(!ids.length){
+  const despesasPagas=financeiro.filter(f=>f.tipo==="despesa"&&f.status==="pago").reduce((s,f)=>s+Number(f.valor||0),0);
+  $("dash-resultado").textContent=money(-despesasPagas);return;
+ }
  const {data,error}=await sb.from("ordem_servico_itens").select("*").in("ordem_servico_id",ids);
  if(error){console.warn("Resultado da Dashboard:",error.message);$("dash-resultado").textContent=money(0);return}
  const porOS=new Map();(data||[]).forEach(i=>{if(!porOS.has(i.ordem_servico_id))porOS.set(i.ordem_servico_id,[]);porOS.get(i.ordem_servico_id).push(i)});
- let resultado=0;
+ let resultadoBruto=0;
  for(const o of ordens.filter(x=>x.status!=="cancelada")){
   const itens=porOS.get(o.id)||[],r=resumoFinanceiroItens(itens,o.desconto);
   const lucroMateriais=itens.filter(i=>i.tipo==="material").reduce((s,i)=>{const m=materiais.find(x=>String(x.id)===String(i.material_id));return s+Number(i.quantidade||0)*(Number(i.valor_unitario||0)-Number(m?.custo||0))},0);
-  resultado+=Math.max(0,r.servicos-r.desconto)+lucroMateriais;
+  resultadoBruto+=Math.max(0,r.servicos-r.desconto)+lucroMateriais;
  }
- $("dash-resultado").textContent=money(resultado);
+ const despesasPagas=financeiro.filter(f=>f.tipo==="despesa"&&f.status==="pago").reduce((s,f)=>s+Number(f.valor||0),0);
+ $("dash-resultado").textContent=money(resultadoBruto-despesasPagas);
 }
 function renderDashboard(){
  if(currentUserProfile?.tipo==="sem_acesso"){

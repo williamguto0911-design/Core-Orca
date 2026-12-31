@@ -101,7 +101,10 @@ const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");s
 const today=()=>new Date().toISOString().slice(0,10);
 const statusLabel=s=>String(s||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 
+function applyCoreTheme(theme){const chosen=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=chosen;const btn=$("theme-toggle");if(btn){btn.textContent=chosen==="dark"?"☀️ Tema claro":"🌙 Tema escuro";btn.setAttribute("aria-pressed",String(chosen==="dark"));}try{localStorage.setItem("core-orca-theme",chosen)}catch(_){}}
+function initCoreTheme(){let saved="light";try{saved=localStorage.getItem("core-orca-theme")||"light"}catch(_){}applyCoreTheme(saved);const btn=$("theme-toggle");if(btn&&!btn.dataset.bound){btn.dataset.bound="1";btn.addEventListener("click",()=>applyCoreTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));}}
 async function init(){
+  initCoreTheme();
   const {data:{session}}=await sb.auth.getSession();
   if(session) await showApp(session); else showLogin();
   sb.auth.onAuthStateChange(async(event,session)=>{if(event==="PASSWORD_RECOVERY"&&session){currentSession=session;showRecoveryPasswordForm();return}if(session)await showApp(session);else showLogin()});
@@ -136,17 +139,19 @@ async function maintenancePoll(){
    const status=await fetchMaintenanceStatus();
    if(status.active){showMaintenanceScreen(status);return}
    if(maintenanceActive){maintenanceActive=false;$("maintenance-screen")?.classList.add("hidden");await showApp(currentSession)}
-   else if(!$("app").classList.contains("hidden")){await renderMaintenanceNotices(status)}
+   
  }catch(error){console.warn("Verificação de manutenção:",error)}
  finally{maintenancePollBusy=false}
 }
 async function renderMaintenanceNotices(status=null){
  if(currentUserProfile?.is_platform_admin)return;
- try{const {data,error}=await sb.rpc("core_orca_list_maintenance_notices");if(error)throw error;
-   const now=Date.now();const notices=(data||[]).filter(n=>{const start=new Date(n.starts_at).getTime(),end=n.ends_at?new Date(n.ends_at).getTime():Infinity;return now>=start-Number(n.lead_hours||0)*3600000&&now<=end});
-   document.getElementById("maintenance-user-notices")?.remove();if(!notices.length)return;
-   const el=document.createElement("div");el.id="maintenance-user-notices";el.className="maintenance-user-notices";
-   el.innerHTML=notices.map(n=>`<article><b>${esc(n.title)}</b><span>${esc(n.message||"Manutenção programada.")}</span><small>Início previsto: ${new Date(n.starts_at).toLocaleString("pt-BR")}${n.ends_at?" · Término: "+new Date(n.ends_at).toLocaleString("pt-BR"):""}</small></article>`).join("");document.body.appendChild(el);
+ try{
+  const {data,error}=await sb.rpc("core_orca_list_maintenance_notices");if(error)throw error;
+  const now=Date.now(),notices=(data||[]).filter(n=>{const start=new Date(n.starts_at).getTime(),end=n.ends_at?new Date(n.ends_at).getTime():Infinity;return now>=start-Number(n.lead_hours||0)*3600000&&now<=end});
+  document.getElementById("maintenance-user-notices")?.remove();if(!notices.length)return;
+  const el=document.createElement("div");el.id="maintenance-user-notices";el.className="maintenance-user-notices";
+  el.innerHTML=notices.map(n=>`<article><b>${esc(n.title)}</b><span>${esc(n.message||"Manutenção programada.")}</span><small>Início previsto: ${new Date(n.starts_at).toLocaleString("pt-BR")}${n.ends_at?" · Término: "+new Date(n.ends_at).toLocaleString("pt-BR"):""}</small></article>`).join("");
+  document.body.appendChild(el);window.setTimeout(()=>{el.classList.add("maintenance-notice-dismiss");window.setTimeout(()=>el.remove(),350)},10000);
  }catch(error){console.warn("Avisos de manutenção:",error)}
 }
 async function showApp(session){
@@ -180,7 +185,7 @@ async function showApp(session){
  v054PresencePulse();
  await refreshAll();
  await showLicenseExpiryNotice();
- await renderMaintenanceNotices();
+  if(!currentUserProfile?.deve_trocar_senha)await renderMaintenanceNotices();
 }
 
 async function getCompanyLicenseStatus(){
@@ -2725,3 +2730,4 @@ async function printListaMaterial(id){
  const grid=show?"1fr 78px 82px 82px":"1fr 125px",extra=show?'<span>Unitário</span><span>Total</span>':"";
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(l.nome)+'</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:10px Arial;color:#172033;margin:0}.doc{max-width:190mm;margin:auto}.info{display:grid;grid-template-columns:2fr 1fr 1fr;gap:7px;margin:10px 0}.info div{border:1px solid #e4e9f2;padding:7px;background:#f8fafc}.info small{display:block;color:#667085;text-transform:uppercase;font-size:7.5px}.topic{margin:12px 0}.topic h2{font-size:11px;text-transform:uppercase;color:#344054;background:#f2f5fa;padding:6px 8px;margin:0}.table{border:1px solid #d0d5dd}.thead,.row{display:grid;grid-template-columns:'+grid+'}.thead{font-size:8px;text-transform:uppercase;text-align:center;font-weight:bold;border-bottom:1px solid #98a2b3}.thead span{padding:5px}.row{min-height:38px;border-bottom:1px solid #e4e7ec}.mat{padding:7px 9px}.mat b{display:block}.mat small{display:block;font-size:8.5px;margin-top:3px}.qty,.price{display:flex;align-items:center;justify-content:center;padding:7px;border-left:1px solid #d0d5dd}.price{justify-content:flex-end}.total{text-align:right;font-size:15px;font-weight:bold}.notes{margin-top:12px;border-top:1px solid #e4e9f2;padding-top:7px}.footer{margin-top:16px;padding-top:7px;border-top:1px solid #e4e9f2;color:#98a2b3;font-size:7.5px;display:flex;justify-content:space-between}</style></head><body><div class="doc">'+printBrandHeader(l.nome,"Lista de Materiais")+clientePDFHTML(l.clientes)+'<div class="info"><div><small>Cliente</small><b>'+esc(l.clientes?.nome||"-")+'</b></div><div><small>Data</small><b>'+new Date(l.data_lista+"T12:00:00").toLocaleDateString("pt-BR")+'</b></div><div><small>Responsável</small><b>'+esc(l.responsavel_emissao||"-")+'</b></div></div>'+topics.map(t=>{const its=x.itens.filter(i=>(i.topico||"Geral")===t);return its.length?'<section class="topic"><h2>'+esc(t)+'</h2><div class="table"><div class="thead"><span>Material / observações</span><span>Quantidade</span>'+extra+'</div>'+its.map(i=>'<div class="row"><div class="mat"><b>'+richDisplay(i.descricao)+'</b>'+(i.observacoes?'<small>'+richDisplay(i.observacoes)+'</small>':"")+'</div><div class="qty">'+Number(i.quantidade).toLocaleString("pt-BR")+' '+esc(i.unidade||"")+'</div>'+(show?'<div class="price">'+money(i.valor_unitario)+'</div><div class="price">'+money(Number(i.quantidade)*Number(i.valor_unitario))+'</div>':"")+'</div>').join("")+'</div></section>':""}).join("")+(show?'<p class="total">Total geral: '+money(l.total)+'</p>':"")+(l.observacoes?'<div class="notes"><b>Observações:</b> '+esc(l.observacoes)+'</div>':"")+'<div class="footer"><span>'+esc(empresa?.rodape_documentos||"Documento emitido pelo Core Orça")+'</span><span>Emitido em '+new Date().toLocaleString("pt-BR")+'</span></div></div><script>onload=()=>setTimeout(()=>print(),350)<\/script></body></html>');w.document.close();
 }
+

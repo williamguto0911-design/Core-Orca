@@ -328,3 +328,29 @@ html{overflow-x:hidden} .app,.main,.page,.panel{min-width:0}
 .permission-card label{justify-content:flex-start}
 [data-config-tab].active{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
 @media(max-width:600px){.module-grid{grid-template-columns:1fr}.permission-grid{grid-template-columns:1fr}}
+
+/* V078 — acabamento visual profissional e temas */
+:root{color-scheme:light;--ui-bg:#f4f6fa;--ui-surface:#fff;--ui-surface-2:#f8fafc;--ui-text:#172033;--ui-muted:#64748b;--ui-border:#e2e8f0;--ui-sidebar:#111827;--ui-sidebar-hover:#263449;--ui-shadow:0 8px 28px rgba(15,23,42,.055)}
+html,body{background:var(--ui-bg);color:var(--ui-text)}body{font-size:14px;line-height:1.5}
+.sidebar{background:var(--ui-sidebar);box-shadow:4px 0 24px rgba(15,23,42,.08)}.sidebar .brand{padding:8px 10px 24px}.sidebar .brand b{font-size:17px;letter-spacing:-.02em}
+.nav-item,.nav-group-toggle{border-radius:10px;transition:background .18s ease,color .18s ease}.nav-item:hover,.nav-item.active,.nav-group-toggle:hover{background:var(--ui-sidebar-hover)}
+.nav-submenu{border-left:1px solid #475569;margin:2px 0 6px 13px;padding-left:8px}
+.main{background:var(--ui-bg)}.topbar{background:var(--ui-surface);border-color:var(--ui-border);box-shadow:0 2px 10px rgba(15,23,42,.025)}.topbar h2{font-size:19px;font-weight:700;letter-spacing:-.025em}
+.page{max-width:1680px;margin:0 auto;padding:26px 28px}.page-header h1{font-size:24px;letter-spacing:-.035em}
+.panel,.stats article,.table-wrap{background:var(--ui-surface);border-color:var(--ui-border);box-shadow:var(--ui-shadow)}.panel{padding:20px;border-radius:15px}.panel h3{font-size:16px;letter-spacing:-.015em}
+.stats{gap:14px}.stats article{border-radius:14px;padding:20px}.stats strong{font-size:28px;letter-spacing:-.04em}
+.btn{border-radius:9px;min-height:36px;transition:transform .12s ease,filter .12s ease,box-shadow .12s ease}.btn:hover{filter:brightness(.98);box-shadow:0 3px 10px rgba(15,23,42,.08)}.btn:active{transform:translateY(1px)}
+.btn.secondary,.action-btn{background:var(--ui-surface);border-color:var(--ui-border);color:var(--ui-text)}
+input,select,textarea{border-color:var(--ui-border);border-radius:9px;background:var(--ui-surface);color:var(--ui-text);min-height:38px}input:focus,select:focus,textarea:focus{outline:3px solid rgba(37,99,235,.13);border-color:#2563eb}
+th{background:var(--ui-surface-2);color:var(--ui-muted)}td,th{border-color:var(--ui-border)}
+.modal-card{background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);box-shadow:0 24px 80px rgba(15,23,42,.2)}.modal-head{border-color:var(--ui-border)}
+.muted{color:var(--ui-muted)}.sidebar-footer{border-top:1px solid rgba(148,163,184,.15);padding-top:14px}#theme-toggle{display:flex;align-items:center;justify-content:center;gap:8px}
+.maintenance-user-notices{transition:opacity .35s ease,transform .35s ease}.maintenance-user-notices.maintenance-notice-dismiss{opacity:0;transform:translateY(-8px)}
+html[data-theme="dark"]{color-scheme:dark;--ui-bg:#0b1220;--ui-surface:#111c2e;--ui-surface-2:#172438;--ui-text:#e5edf8;--ui-muted:#9aabc2;--ui-border:#26364d;--ui-sidebar:#080f1b;--ui-sidebar-hover:#1c2b40;--ui-shadow:0 8px 28px rgba(0,0,0,.18)}
+html[data-theme="dark"] body,html[data-theme="dark"] .main{background:var(--ui-bg);color:var(--ui-text)}
+html[data-theme="dark"] .topbar,html[data-theme="dark"] .panel,html[data-theme="dark"] .stats article,html[data-theme="dark"] .table-wrap,html[data-theme="dark"] .modal-card{background:var(--ui-surface);color:var(--ui-text);border-color:var(--ui-border)}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] .btn.secondary,html[data-theme="dark"] .action-btn{background:#0d1727;color:var(--ui-text);border-color:var(--ui-border)}
+html[data-theme="dark"] th{background:var(--ui-surface-2);color:var(--ui-muted)}html[data-theme="dark"] td,html[data-theme="dark"] th,html[data-theme="dark"] .modal-head{border-color:var(--ui-border)}
+html[data-theme="dark"] .badge{background:#26364d;color:#dbeafe}html[data-theme="dark"] .login-screen{background:linear-gradient(135deg,#050b14,#142c52)}
+html[data-theme="dark"] .login-card{background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border)}html[data-theme="dark"] .login-card input{background:#0d1727;color:var(--ui-text);border-color:var(--ui-border)}
+@media(max-width:850px){.page{padding:18px 14px}.topbar{padding:0 14px}.panel{padding:15px}}

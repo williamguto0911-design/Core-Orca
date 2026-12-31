@@ -37,7 +37,14 @@
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
  const date=v=>v?new Date(v+'T12:00:00').toLocaleDateString('pt-BR'):'—';
- const field=(label,value)=>`<div class="field"><small>${esc(label)}</small><strong>${esc(value||'—')}</strong></div>`;
+ const field=(label,value,rich=false)=>`<div class="field"><small>${esc(label)}</small><strong>${rich?(value||'—'):esc(value||'—')}</strong></div>`;
+ function publicRichText(value){
+ const raw=String(value??"");if(!raw)return "—";const t=document.createElement("template");t.innerHTML=raw;
+ [...t.content.querySelectorAll("font")].forEach(n=>{const s=document.createElement("span"),c=(n.getAttribute("color")||"").toLowerCase();if(["red","#ff0000","#f00"].includes(c))s.style.color="#dc2626";while(n.firstChild)s.appendChild(n.firstChild);n.replaceWith(s)});
+ const allowed=new Set(["B","STRONG","I","EM","U","BR","DIV","P","SPAN"]);
+ [...t.content.querySelectorAll("*")].forEach(n=>{if(!allowed.has(n.tagName)){n.replaceWith(...n.childNodes);return}for(const at of [...n.attributes]){if(n.tagName==="SPAN"&&at.name==="style"&&/color\s*:\s*(red|#ff0000|#f00|rgb\(255,\s*0,\s*0\))/i.test(at.value))n.setAttribute("style","color:#dc2626");else n.removeAttribute(at.name)}});
+ if(!t.content.querySelector("*"))return raw.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/\n/g,"<br>");return t.innerHTML;
+}
  function showError(msg){$('loading').classList.add('hidden');$('document').classList.add('hidden');$('error').textContent=msg||'Não foi possível abrir este link.';$('error').classList.remove('hidden')}
  function resizeCanvas(){const canvas=$('signature-canvas'),ratio=Math.max(window.devicePixelRatio||1,1),data=pad?.toData();canvas.width=canvas.offsetWidth*ratio;canvas.height=190*ratio;const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);pad?.clear();if(data?.length)pad.fromData(data)}
  async function init(){
@@ -45,7 +52,7 @@
   const {data,error}=await sb.rpc('recibo_assinatura_publica',{p_token:token});
   if(error||!data?.ok){showError(data?.mensagem||error?.message||'Link inválido, expirado ou indisponível.');return}
   const doc=data.documento||{},o=doc.recibo||{},c=doc.cliente||{},items=doc.itens||[];
-  $('receipt-data').innerHTML=[field('Número',o.numero),field('Data de emissão',date(o.data_emissao)),field('Tipo de vínculo',o.tipo_vinculo),field('Observações',o.observacoes)].join('');
+  $('receipt-data').innerHTML=[field('Número',o.numero),field('Data de emissão',date(o.data_emissao)),field('Tipo de vínculo',o.tipo_vinculo),field('Observações',publicRichText(o.observacoes),true)].join('');
   $('client-data').innerHTML=[field('Nome / Razão social',c.nome),field('CPF / CNPJ',c.documento),field('Telefone',c.telefone),field('Celular',c.celular),field('E-mail',c.email),field('Endereço',[c.endereco,c.numero,c.complemento,c.bairro,c.cidade,c.estado].filter(Boolean).join(', '))].join('');
   $('items').innerHTML=items.map(i=>`<tr><td>${esc(i.descricao)}</td><td>${Number(i.quantidade||0).toLocaleString('pt-BR')}</td><td>${money(i.valor_unitario)}</td><td>${money(Number(i.quantidade||0)*Number(i.valor_unitario||0))}</td></tr>`).join('')||'<tr><td colspan="4">Nenhum item informado.</td></tr>';
   $('total').textContent='Total: '+money(o.total);

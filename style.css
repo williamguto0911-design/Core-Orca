@@ -895,3 +895,79 @@ html[data-theme="dark"] #modal select:disabled {
   background:#047857!important;
   border-color:#047857!important;
 }
+
+
+/* V081.2 — correção dos controles realmente renderizados pelo Core-Orça */
+/* O componente de busca substitui o select visível por .searchable-select-button. */
+html[data-theme="dark"] .searchable-select-button,
+html[data-theme="dark"] #modal .searchable-select-button,
+html[data-theme="dark"] .searchable-select-search,
+html[data-theme="dark"] #modal .searchable-select-search,
+html[data-theme="dark"] .searchable-select-dropdown,
+html[data-theme="dark"] #modal .searchable-select-dropdown,
+html[data-theme="dark"] .searchable-option,
+html[data-theme="dark"] #modal .searchable-option {
+  background-color:#0b1422!important;
+  background-image:none!important;
+  color:#f8fafc!important;
+  border-color:#34465e!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] .searchable-select-dropdown,
+html[data-theme="dark"] #modal .searchable-select-dropdown {
+  background-color:#111c2e!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.45)!important;
+}
+html[data-theme="dark"] .searchable-option:hover,
+html[data-theme="dark"] .searchable-option:focus,
+html[data-theme="dark"] .searchable-option.selected {
+  background-color:#263a55!important;
+  color:#fff!important;
+}
+html[data-theme="dark"] .searchable-select-button:after { color:#cbd5e1!important; }
+html[data-theme="dark"] .searchable-empty { color:#aab8ca!important; }
+
+/* Campos nativos e controles inseridos dinamicamente em modais e telas. */
+html[data-theme="dark"] #modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] #modal textarea,
+html[data-theme="dark"] #modal select,
+html[data-theme="dark"] .app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] .app textarea,
+html[data-theme="dark"] .app select {
+  background-color:#0b1422!important;
+  color:#f8fafc!important;
+  border-color:#34465e!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] #modal input::placeholder,
+html[data-theme="dark"] #modal textarea::placeholder,
+html[data-theme="dark"] .app input::placeholder,
+html[data-theme="dark"] .app textarea::placeholder { color:#9aabc2!important; opacity:1!important; }
+
+/* Cores semânticas usadas tanto por botões antigos quanto pelos criados via JS. */
+.app button.core-action-delete,
+#modal button.core-action-delete,
+.app button.btn-danger,
+#modal button.btn-danger {
+  background:#dc2626!important; background-image:none!important;
+  border:1px solid #dc2626!important; color:#fff!important;
+}
+.app button.core-action-save,
+#modal button.core-action-save,
+.app button.btn-success,
+#modal button.btn-success {
+  background:#16a34a!important; background-image:none!important;
+  border:1px solid #16a34a!important; color:#fff!important;
+}
+.app button.core-action-delete:hover,
+#modal button.core-action-delete:hover,
+.app button.btn-danger:hover,
+#modal button.btn-danger:hover { background:#b91c1c!important; border-color:#b91c1c!important; }
+.app button.core-action-save:hover,
+#modal button.core-action-save:hover,
+.app button.btn-success:hover,
+#modal button.btn-success:hover { background:#15803d!important; border-color:#15803d!important; }
+.app button.core-action-delete:disabled,
+#modal button.core-action-delete:disabled,
+.app button.core-action-save:disabled,
+#modal button.core-action-save:disabled { opacity:.55!important; cursor:not-allowed!important; }

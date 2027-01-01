@@ -2731,3 +2731,35 @@ async function printListaMaterial(id){
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(l.nome)+'</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:10px Arial;color:#172033;margin:0}.doc{max-width:190mm;margin:auto}.info{display:grid;grid-template-columns:2fr 1fr 1fr;gap:7px;margin:10px 0}.info div{border:1px solid #e4e9f2;padding:7px;background:#f8fafc}.info small{display:block;color:#667085;text-transform:uppercase;font-size:7.5px}.topic{margin:12px 0}.topic h2{font-size:11px;text-transform:uppercase;color:#344054;background:#f2f5fa;padding:6px 8px;margin:0}.table{border:1px solid #d0d5dd}.thead,.row{display:grid;grid-template-columns:'+grid+'}.thead{font-size:8px;text-transform:uppercase;text-align:center;font-weight:bold;border-bottom:1px solid #98a2b3}.thead span{padding:5px}.row{min-height:38px;border-bottom:1px solid #e4e7ec}.mat{padding:7px 9px}.mat b{display:block}.mat small{display:block;font-size:8.5px;margin-top:3px}.qty,.price{display:flex;align-items:center;justify-content:center;padding:7px;border-left:1px solid #d0d5dd}.price{justify-content:flex-end}.total{text-align:right;font-size:15px;font-weight:bold}.notes{margin-top:12px;border-top:1px solid #e4e9f2;padding-top:7px}.footer{margin-top:16px;padding-top:7px;border-top:1px solid #e4e9f2;color:#98a2b3;font-size:7.5px;display:flex;justify-content:space-between}</style></head><body><div class="doc">'+printBrandHeader(l.nome,"Lista de Materiais")+clientePDFHTML(l.clientes)+'<div class="info"><div><small>Cliente</small><b>'+esc(l.clientes?.nome||"-")+'</b></div><div><small>Data</small><b>'+new Date(l.data_lista+"T12:00:00").toLocaleDateString("pt-BR")+'</b></div><div><small>Responsável</small><b>'+esc(l.responsavel_emissao||"-")+'</b></div></div>'+topics.map(t=>{const its=x.itens.filter(i=>(i.topico||"Geral")===t);return its.length?'<section class="topic"><h2>'+esc(t)+'</h2><div class="table"><div class="thead"><span>Material / observações</span><span>Quantidade</span>'+extra+'</div>'+its.map(i=>'<div class="row"><div class="mat"><b>'+richDisplay(i.descricao)+'</b>'+(i.observacoes?'<small>'+richDisplay(i.observacoes)+'</small>':"")+'</div><div class="qty">'+Number(i.quantidade).toLocaleString("pt-BR")+' '+esc(i.unidade||"")+'</div>'+(show?'<div class="price">'+money(i.valor_unitario)+'</div><div class="price">'+money(Number(i.quantidade)*Number(i.valor_unitario))+'</div>':"")+'</div>').join("")+'</div></section>':""}).join("")+(show?'<p class="total">Total geral: '+money(l.total)+'</p>':"")+(l.observacoes?'<div class="notes"><b>Observações:</b> '+esc(l.observacoes)+'</div>':"")+'<div class="footer"><span>'+esc(empresa?.rodape_documentos||"Documento emitido pelo Core Orça")+'</span><span>Emitido em '+new Date().toLocaleString("pt-BR")+'</span></div></div><script>onload=()=>setTimeout(()=>print(),350)<\/script></body></html>');w.document.close();
 }
 
+
+
+/* V081.2 — classifica ações por rótulo real, inclusive botões criados depois da renderização. */
+(function coreOrcaSemanticActionButtons(){
+  function classify(root){
+    const buttons=[];
+    if(root instanceof Element && root.matches('button')) buttons.push(root);
+    if(root.querySelectorAll) buttons.push(...root.querySelectorAll('button'));
+    for(const button of buttons){
+      const label=(button.getAttribute('aria-label')||button.getAttribute('title')||button.innerText||button.textContent||'')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+      if(/^(excluir|excluir\b|remover|remover\b|deletar|deletar\b|apagar|apagar\b)/.test(label)){
+        button.classList.add('core-action-delete');
+        button.classList.remove('core-action-save');
+      } else if(/^(salvar|salvar\b|save\b|registrar|registrar\b|gravar|gravar\b)/.test(label)){
+        button.classList.add('core-action-save');
+        button.classList.remove('core-action-delete');
+      }
+    }
+  }
+  function start(){
+    classify(document);
+    if(!document.body || !window.MutationObserver) return;
+    const observer=new MutationObserver(records=>{
+      for(const record of records) for(const node of record.addedNodes)
+        if(node.nodeType===1) classify(node);
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+})();

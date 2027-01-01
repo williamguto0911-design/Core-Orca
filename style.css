@@ -1195,3 +1195,149 @@ html[data-theme="dark"] .modal .custom-select,html[data-theme="dark"] .modal .dr
 html[data-theme="dark"] .modal .date-input,html[data-theme="dark"] .modal .search-box{
   background-color:#1e293b!important;color:#f8fafc!important;border-color:#475569!important;
 }
+
+
+/* V085 — Padronização definitiva de ações (Vermelho/Verde) e Tema Escuro */
+:root {
+  --action-primary: #2563eb;
+  --action-danger: #dc2626;
+  --action-danger-hover: #b91c1c;
+  --action-success: #16a34a;
+  --action-success-hover: #15803d;
+}
+
+/* Botões primários genéricos continuam azuis; ações semânticas têm prioridade. */
+html body button.btn.primary:not(.core-action-save):not(.core-action-delete):not(.danger):not(.success) {
+  background: var(--action-primary) !important;
+  border-color: var(--action-primary) !important;
+  color: #fff !important;
+}
+
+/* Ações destrutivas / desativação — vermelho. */
+html body button:is(.danger,.btn-danger,.danger-text,.core-action-delete),
+html body button[data-action*="delete" i], html body button[data-action*="excluir" i],
+html body button[id*="delete" i], html body button[id*="excluir" i],
+html body button[onclick*="delete" i], html body button[onclick*="excluir" i],
+html body button[aria-label*="delete" i], html body button[aria-label*="excluir" i],
+html body button[aria-label*="remover" i], html body button[aria-label*="inativar" i],
+html #modal button:is(.danger,.btn-danger,.danger-text,.core-action-delete),
+html #modal button[data-action*="delete" i], html #modal button[data-action*="excluir" i] {
+  background: var(--action-danger) !important;
+  border-color: var(--action-danger) !important;
+  color: #fff !important;
+}
+html body button:is(.danger,.btn-danger,.danger-text,.core-action-delete):hover,
+html body button[data-action*="delete" i]:hover,
+html body button[data-action*="excluir" i]:hover,
+html #modal button:is(.danger,.btn-danger,.danger-text,.core-action-delete):hover {
+  background: var(--action-danger-hover) !important;
+  border-color: var(--action-danger-hover) !important;
+  color: #fff !important;
+}
+
+/* Ações de gravação / confirmação / ativação — verde. */
+html body button:is(.success,.btn-success,.core-action-save),
+html body button[data-action*="save" i], html body button[data-action*="salvar" i],
+html body button[data-action*="atualizar" i], html body button[id*="save" i],
+html body button[id*="salvar" i], html body button[onclick*="salvar" i],
+html body button[onclick*="atualizar" i], html body button[aria-label*="salvar" i],
+html body button[aria-label*="atualizar" i],
+html #modal button:is(.success,.btn-success,.core-action-save),
+html #modal form button[type="submit"] {
+  background: var(--action-success) !important;
+  border-color: var(--action-success) !important;
+  color: #fff !important;
+}
+html body button:is(.success,.btn-success,.core-action-save):hover,
+html body button[data-action*="save" i]:hover,
+html body button[data-action*="salvar" i]:hover,
+html #modal button:is(.success,.btn-success,.core-action-save):hover,
+html #modal form button[type="submit"]:hover {
+  background: var(--action-success-hover) !important;
+  border-color: var(--action-success-hover) !important;
+  color: #fff !important;
+}
+
+/* Tema escuro: todos os controles editáveis e campos compostos com superfície escura. */
+html[data-theme="dark"] .app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] .app select,
+html[data-theme="dark"] .app textarea,
+html[data-theme="dark"] .app [contenteditable="true"],
+html[data-theme="dark"] .app [role="textbox"],
+html[data-theme="dark"] .app [role="combobox"],
+html[data-theme="dark"] .app [role="listbox"],
+html[data-theme="dark"] .app .searchable-select,
+html[data-theme="dark"] .app .searchable-select-button,
+html[data-theme="dark"] .modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] .modal select,
+html[data-theme="dark"] .modal textarea,
+html[data-theme="dark"] .modal [contenteditable="true"],
+html[data-theme="dark"] .modal [role="textbox"],
+html[data-theme="dark"] .modal [role="combobox"],
+html[data-theme="dark"] .modal [role="listbox"] {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+  caret-color: #f8fafc !important;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .app input::placeholder,
+html[data-theme="dark"] .app textarea::placeholder,
+html[data-theme="dark"] .modal input::placeholder,
+html[data-theme="dark"] .modal textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+html[data-theme="dark"] .app select option,
+html[data-theme="dark"] .app select optgroup,
+html[data-theme="dark"] .modal select option,
+html[data-theme="dark"] .modal select optgroup {
+  background: #0f172a !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .app input:disabled,
+html[data-theme="dark"] .app select:disabled,
+html[data-theme="dark"] .app textarea:disabled,
+html[data-theme="dark"] .app input[readonly],
+html[data-theme="dark"] .app textarea[readonly],
+html[data-theme="dark"] .modal input:disabled,
+html[data-theme="dark"] .modal select:disabled,
+html[data-theme="dark"] .modal textarea:disabled,
+html[data-theme="dark"] .modal input[readonly],
+html[data-theme="dark"] .modal textarea[readonly] {
+  background-color: #162033 !important;
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+html[data-theme="dark"] .app input[type="file"]::file-selector-button,
+html[data-theme="dark"] .modal input[type="file"]::file-selector-button {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+html[data-theme="dark"] .app input[type="date"],
+html[data-theme="dark"] .app input[type="time"],
+html[data-theme="dark"] .app input[type="datetime-local"],
+html[data-theme="dark"] .modal input[type="date"],
+html[data-theme="dark"] .modal input[type="time"],
+html[data-theme="dark"] .modal input[type="datetime-local"] {
+  color-scheme: dark;
+}
+html[data-theme="dark"] .app output,
+html[data-theme="dark"] .app pre,
+html[data-theme="dark"] .app code,
+html[data-theme="dark"] .modal output,
+html[data-theme="dark"] .modal pre,
+html[data-theme="dark"] .modal code {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+/* Campos montados por componentes sem input nativo. */
+html[data-theme="dark"] .app .field > div:not(.actions):not(.rich-toolbar):not(.suggestions),
+html[data-theme="dark"] .modal .field > div:not(.actions):not(.rich-toolbar):not(.suggestions) {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}

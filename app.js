@@ -2751,7 +2751,7 @@ async function printListaMaterial(id){
         ...[...button.attributes].filter(a=>a.name.startsWith("data-")).map(a=>a.name+" "+a.value)
       ].join(" "));
       const isDelete=deleteWords.test(label)||deleteWords.test(metadata)||button.matches(".danger,.danger-text,.btn-danger,[data-action='delete'],[data-rm],[data-srm],[data-crm],[data-prm]");
-      const isSave=!isDelete&&(saveWords.test(label)||saveWords.test(metadata)||button.matches("[data-action='save'],.btn-success,.modal-actions .btn.primary")||button.type==="submit");
+      const isSave=!isDelete&&(saveWords.test(label)||saveWords.test(metadata)||button.matches("[data-action='save'],.btn-success,.modal-actions .btn.primary")||(button.type==="submit"&&!!button.closest(".modal, #app")&&!button.closest("#login-screen")));
       if(isDelete){
         button.classList.add("core-action-delete");
         button.classList.remove("core-action-save");

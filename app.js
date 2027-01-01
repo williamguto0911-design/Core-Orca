@@ -2733,50 +2733,33 @@ async function printListaMaterial(id){
 
 
 
-
-/* V082 — classifica ações pela função (rótulo, handler, id e atributos), inclusive DOM dinâmico. */
+/* V081.2 — classifica ações por rótulo real, inclusive botões criados depois da renderização. */
 (function coreOrcaSemanticActionButtons(){
-  const norm=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase();
-  const deleteWords=/\b(excluir|exclui|remover|remove|deletar|deleta|apagar|apaga|delete|destroy)\b/;
-  const saveWords=/\b(salvar|salve|salva|registrar|registre|gravar|grave|save|submit)\b/;
   function classify(root){
     const buttons=[];
-    if(root instanceof Element && root.matches("button")) buttons.push(root);
-    if(root.querySelectorAll) buttons.push(...root.querySelectorAll("button"));
+    if(root instanceof Element && root.matches('button')) buttons.push(root);
+    if(root.querySelectorAll) buttons.push(...root.querySelectorAll('button'));
     for(const button of buttons){
-      const label=norm([button.innerText,button.textContent,button.getAttribute("aria-label"),button.getAttribute("title")].filter(Boolean).join(" "));
-      const metadata=norm([
-        button.id,button.className,button.getAttribute("onclick"),
-        button.getAttribute("data-action"),button.getAttribute("data-testid"),
-        ...[...button.attributes].filter(a=>a.name.startsWith("data-")).map(a=>a.name+" "+a.value)
-      ].join(" "));
-      const isDelete=deleteWords.test(label)||deleteWords.test(metadata)||button.matches(".danger,.danger-text,.btn-danger,[data-action='delete'],[data-rm],[data-srm],[data-crm],[data-prm]");
-      const isSave=!isDelete&&(saveWords.test(label)||saveWords.test(metadata)||button.matches("[data-action='save'],.btn-success,.modal-actions .btn.primary")||(button.type==="submit"&&!!button.closest(".modal, #app")&&!button.closest("#login-screen")));
-      if(isDelete){
-        button.classList.add("core-action-delete");
-        button.classList.remove("core-action-save");
-        button.dataset.coreAction="delete";
-      }else if(isSave){
-        button.classList.add("core-action-save");
-        button.classList.remove("core-action-delete");
-        button.dataset.coreAction="save";
+      const label=(button.getAttribute('aria-label')||button.getAttribute('title')||button.innerText||button.textContent||'')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+      if(/^(excluir|excluir\b|remover|remover\b|deletar|deletar\b|apagar|apagar\b)/.test(label)){
+        button.classList.add('core-action-delete');
+        button.classList.remove('core-action-save');
+      } else if(/^(salvar|salvar\b|save\b|registrar|registrar\b|gravar|gravar\b)/.test(label)){
+        button.classList.add('core-action-save');
+        button.classList.remove('core-action-delete');
       }
     }
   }
   function start(){
     classify(document);
-    if(!document.body||!window.MutationObserver)return;
+    if(!document.body || !window.MutationObserver) return;
     const observer=new MutationObserver(records=>{
-      for(const record of records){
-        if(record.type==="attributes"){classify(record.target);continue;}
-        for(const node of record.addedNodes)if(node.nodeType===1)classify(node);
-      }
+      for(const record of records) for(const node of record.addedNodes)
+        if(node.nodeType===1) classify(node);
     });
-    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","id","onclick","aria-label","title","data-action"]});
-    document.addEventListener("submit",event=>{
-      const submitter=event.submitter;
-      if(submitter instanceof HTMLButtonElement){submitter.classList.add("core-action-save");submitter.dataset.coreAction="save";}
-    },true);
+    observer.observe(document.body,{childList:true,subtree:true});
   }
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
 })();

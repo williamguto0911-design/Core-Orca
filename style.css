@@ -1341,3 +1341,85 @@ html[data-theme="dark"] .modal .field > div:not(.actions):not(.rich-toolbar):not
   color: #f8fafc !important;
   border-color: #334155 !important;
 }
+
+
+/* V085.1 — Correção específica dos campos dos modais e do editor rico.
+   O modal é #modal (ID), e não apenas um elemento identificado pela classe .modal. */
+html[data-theme="dark"] #modal,
+html[data-theme="dark"] #modal .modal-card,
+#modal[data-theme="dark"],
+#modal[data-theme="dark"] .modal-card {
+  background-color:#111827 !important;
+  color:#f8fafc !important;
+  border-color:#334155 !important;
+}
+html[data-theme="dark"] #modal #modal-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] #modal #modal-body select,
+html[data-theme="dark"] #modal #modal-body textarea,
+html[data-theme="dark"] #modal #modal-body [contenteditable="true"],
+html[data-theme="dark"] #modal #modal-body [role="textbox"],
+html[data-theme="dark"] #modal #modal-body [role="combobox"],
+html[data-theme="dark"] #modal #modal-body [role="listbox"],
+#modal[data-theme="dark"] #modal-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+#modal[data-theme="dark"] #modal-body select,
+#modal[data-theme="dark"] #modal-body textarea,
+#modal[data-theme="dark"] #modal-body [contenteditable="true"],
+#modal[data-theme="dark"] #modal-body [role="textbox"],
+#modal[data-theme="dark"] #modal-body [role="combobox"],
+#modal[data-theme="dark"] #modal-body [role="listbox"] {
+  background:#0f172a !important;
+  background-color:#0f172a !important;
+  color:#f8fafc !important;
+  border-color:#475569 !important;
+  caret-color:#f8fafc !important;
+  color-scheme:dark !important;
+  box-shadow:none;
+}
+html[data-theme="dark"] #modal #modal-body input::placeholder,
+html[data-theme="dark"] #modal #modal-body textarea::placeholder,
+#modal[data-theme="dark"] #modal-body input::placeholder,
+#modal[data-theme="dark"] #modal-body textarea::placeholder {
+  color:#94a3b8 !important;
+  opacity:1 !important;
+}
+html[data-theme="dark"] #modal #modal-body select option,
+#modal[data-theme="dark"] #modal-body select option {
+  background:#0f172a !important;
+  color:#f8fafc !important;
+}
+
+/* Observações do cliente usa editor rico com wrapper e barra próprios. */
+html[data-theme="dark"] #modal #modal-body .rich-editor-wrap,
+#modal[data-theme="dark"] #modal-body .rich-editor-wrap {
+  background:#0f172a !important;
+  color:#f8fafc !important;
+  border-color:#475569 !important;
+}
+html[data-theme="dark"] #modal #modal-body .rich-toolbar,
+#modal[data-theme="dark"] #modal-body .rich-toolbar {
+  background:#162033 !important;
+  border-color:#334155 !important;
+}
+html[data-theme="dark"] #modal #modal-body .rich-toolbar button,
+#modal[data-theme="dark"] #modal-body .rich-toolbar button {
+  background:#1e293b !important;
+  color:#f8fafc !important;
+  border-color:#475569 !important;
+}
+html[data-theme="dark"] #modal #modal-body .rich-editor,
+#modal[data-theme="dark"] #modal-body .rich-editor {
+  background:#0f172a !important;
+  color:#f8fafc !important;
+}
+html[data-theme="dark"] #modal #modal-body .contact-row,
+#modal[data-theme="dark"] #modal-body .contact-row {
+  background:#162033 !important;
+  color:#f8fafc !important;
+  border-color:#334155 !important;
+}
+html[data-theme="dark"] #modal #modal-body input[type="file"]::file-selector-button,
+#modal[data-theme="dark"] #modal-body input[type="file"]::file-selector-button {
+  background:#1e293b !important;
+  color:#f8fafc !important;
+  border-color:#475569 !important;
+}

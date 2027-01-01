@@ -475,3 +475,184 @@ button[data-action="remove"]:hover{background:#b91c1c!important;border-color:#b9
 .btn.secondary,.action-btn:not(.danger):not(.success):not(.warning):not(.info){background:var(--ui-surface)!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
 html[data-theme="dark"] .btn.secondary,
 html[data-theme="dark"] .action-btn:not(.danger):not(.success):not(.warning):not(.info){background:#1a2940!important;color:#e5edf8!important;border-color:#3a4c65!important}
+
+/* V080 — revisão global de contraste do tema escuro em todos os módulos */
+/* Formulários, editores e campos customizados */
+html[data-theme="dark"] .rich-editor-wrap,
+html[data-theme="dark"] .rich-toolbar,
+html[data-theme="dark"] .rich-toolbar button,
+html[data-theme="dark"] .searchable-select,
+html[data-theme="dark"] .searchable-select-trigger,
+html[data-theme="dark"] .searchable-dropdown,
+html[data-theme="dark"] .searchable-options,
+html[data-theme="dark"] .searchable-option,
+html[data-theme="dark"] .suggestion-button,
+html[data-theme="dark"] .catalog-pagination button,
+html[data-theme="dark"] .catalog-section-tabs button,
+html[data-theme="dark"] .support-ticket-item,
+html[data-theme="dark"] .support-reply,
+html[data-theme="dark"] .support-message,
+html[data-theme="dark"] .permission-card,
+html[data-theme="dark"] .alert-item,
+html[data-theme="dark"] .profit-box>div,
+html[data-theme="dark"] .item-builder,
+html[data-theme="dark"] .list-material-editor,
+html[data-theme="dark"] .lm-inline-editor,
+html[data-theme="dark"] .oe-options,
+html[data-theme="dark"] .oe-floor,
+html[data-theme="dark"] .oe-struct,
+html[data-theme="dark"] .oe-struct-head,
+html[data-theme="dark"] .oe-commandbar,
+html[data-theme="dark"] .oe-v052 .oe-head,
+html[data-theme="dark"] .oe-v052 .oe-empty,
+html[data-theme="dark"] .oe-v052 .oe-summary>div,
+html[data-theme="dark"] .oe-v052 .oe-floor>header,
+html[data-theme="dark"] .oe-v052 .oe-struct-head,
+html[data-theme="dark"] .oe-add-inline,
+html[data-theme="dark"] .oe-floor-empty,
+html[data-theme="dark"] .unifilar-meta,
+html[data-theme="dark"] .unifilar-footer,
+html[data-theme="dark"] .unifilar-palette,
+html[data-theme="dark"] .unifilar-properties,
+html[data-theme="dark"] .module-grid label,
+html[data-theme="dark"] .maintenance-admin-status,
+html[data-theme="dark"] .maintenance-card,
+html[data-theme="dark"] .maintenance-screen,
+html[data-theme="dark"] .temp-password-box,
+html[data-theme="dark"] .force-password-note,
+html[data-theme="dark"] .client-data,
+html[data-theme="dark"] .config-panel,
+html[data-theme="dark"] .support-empty{
+ background-color:var(--ui-surface)!important;
+ color:var(--ui-text)!important;
+ border-color:var(--ui-border)!important;
+}
+html[data-theme="dark"] .rich-toolbar{background:#172438!important}
+html[data-theme="dark"] .rich-toolbar button{background:#1b2a40!important;color:#f8fafc!important;border-color:#3a4c65!important}
+html[data-theme="dark"] .rich-editor-wrap{background:#0b1422!important;border-color:#34465e!important}
+html[data-theme="dark"] .rich-editor{background:#0b1422!important;color:#f8fafc!important;min-height:90px}
+html[data-theme="dark"] .rich-editor *{color:inherit}
+html[data-theme="dark"] .rich-editor [style*="color: red"],
+html[data-theme="dark"] .rich-editor [style*="color:#ff0000"],
+html[data-theme="dark"] .rich-editor [style*="color: rgb(255"]{color:#ff6b6b!important}
+html[data-theme="dark"] .searchable-select,
+html[data-theme="dark"] .searchable-select-trigger,
+html[data-theme="dark"] .searchable-dropdown,
+html[data-theme="dark"] .searchable-options{background:#0d1727!important;color:#f8fafc!important;border-color:#34465e!important}
+html[data-theme="dark"] .searchable-option:hover,
+html[data-theme="dark"] .searchable-option:focus,
+html[data-theme="dark"] .searchable-option.selected,
+html[data-theme="dark"] .suggestion-button:hover{background:#22364f!important;color:#fff!important}
+html[data-theme="dark"] .suggestions{background:#111c2e!important;border-color:#34465e!important}
+html[data-theme="dark"] .suggestion{background:#111c2e!important;color:#e5edf8!important;border-color:#26364d!important}
+html[data-theme="dark"] .suggestion:hover{background:#1c2d44!important}
+html[data-theme="dark"] .photo-card{background:#111c2e!important;border-color:#34465e!important}
+html[data-theme="dark"] .photo-card>div{background:#111c2e!important;color:#e5edf8!important}
+html[data-theme="dark"] .signature-wrap{background:#fff!important;color:#172033!important}
+/* Dados de empresa, cliente e cartões internos */
+html[data-theme="dark"] .client-data,
+html[data-theme="dark"] .client-data *:not(input):not(select):not(textarea){color:var(--ui-text)!important}
+html[data-theme="dark"] .client-data-title,
+html[data-theme="dark"] .client-subtitle{border-color:var(--ui-border)!important;color:#93c5fd!important}
+html[data-theme="dark"] .profit-box>div{background:#172438!important}
+html[data-theme="dark"] .permission-card{background:#172438!important}
+html[data-theme="dark"] .alert-item{background:#172438!important}
+html[data-theme="dark"] .support-ticket-item{background:#111c2e!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
+html[data-theme="dark"] .support-ticket-item.active{background:#193456!important;border-color:#3b82f6!important}
+html[data-theme="dark"] .support-message{background:#26364d!important;color:#f1f5f9!important}
+html[data-theme="dark"] .support-message.mine{background:#173b66!important}
+html[data-theme="dark"] .support-message small{color:#cbd5e1!important}
+html[data-theme="dark"] .module-grid label{background:#172438!important}
+html[data-theme="dark"] .maintenance-screen{background:#0b1220!important}
+html[data-theme="dark"] .maintenance-card{background:#111c2e!important;color:#e5edf8!important;border-color:#34465e!important}
+html[data-theme="dark"] .maintenance-card h1,
+html[data-theme="dark"] .maintenance-card p{color:#e5edf8!important}
+html[data-theme="dark"] .maintenance-admin-status{background:#172438!important}
+html[data-theme="dark"] .maintenance-user-notices article{background:#3a2c12!important;color:#fff1c2!important;border-color:#8b6b28!important}
+html[data-theme="dark"] .maintenance-user-notices article small{color:#e9d8a6!important}
+/* Estruturas do esquema vertical e obra elétrica */
+html[data-theme="dark"] .oe-v052{background:#0d1727!important;color:var(--ui-text)!important}
+html[data-theme="dark"] .oe-v052 .oe-head,
+html[data-theme="dark"] .oe-commandbar,
+html[data-theme="dark"] .oe-v052 .oe-options,
+html[data-theme="dark"] .oe-v052 .oe-floor,
+html[data-theme="dark"] .oe-v052 .oe-struct,
+html[data-theme="dark"] .oe-v052 .oe-struct-head,
+html[data-theme="dark"] .oe-v052 .oe-floor>header,
+html[data-theme="dark"] .oe-v052 .oe-empty{background:#111c2e!important;color:var(--ui-text)!important;border-color:#34465e!important}
+html[data-theme="dark"] .oe-v052 .oe-floor-title,
+html[data-theme="dark"] .oe-v052 .oe-component,
+html[data-theme="dark"] .oe-v052 .oe-component-main,
+html[data-theme="dark"] .oe-v052 .oe-struct-head em{color:var(--ui-text)!important}
+html[data-theme="dark"] .oe-add-inline{background:#172438!important;color:#dbeafe!important;border-color:#3a4c65!important}
+html[data-theme="dark"] .oe-add-inline:hover{background:#203a58!important;color:#fff!important}
+html[data-theme="dark"] .oe-empty-icon{background:#1b3552!important;color:#93c5fd!important}
+html[data-theme="dark"] .oe-floor-empty{background:#172438!important;color:#9aabc2!important;border-color:#34465e!important}
+/* Navegação, filtros, tabelas, formulários e textos de apoio */
+html[data-theme="dark"] .catalog-filters input,
+html[data-theme="dark"] .catalog-filters select,
+html[data-theme="dark"] .toolbar input,
+html[data-theme="dark"] .toolbar select,
+html[data-theme="dark"] .support-layout input,
+html[data-theme="dark"] .support-layout select,
+html[data-theme="dark"] .support-layout textarea,
+html[data-theme="dark"] .unifilar-meta input,
+html[data-theme="dark"] .unifilar-meta select{background:#0b1422!important;color:#f8fafc!important;border-color:#34465e!important}
+html[data-theme="dark"] .page-header p,
+html[data-theme="dark"] .oe-head p,
+html[data-theme="dark"] .oe-empty,
+html[data-theme="dark"] .oe-modal-help,
+html[data-theme="dark"] .oe-component span small,
+html[data-theme="dark"] .timeline-item small,
+html[data-theme="dark"] .stats span{color:var(--ui-muted)!important}
+html[data-theme="dark"] .table-wrap,
+html[data-theme="dark"] .table-wrap table,
+html[data-theme="dark"] .items-table,
+html[data-theme="dark"] .items-table table{background:#111c2e!important;color:var(--ui-text)!important}
+html[data-theme="dark"] .table-wrap tbody tr:hover,
+html[data-theme="dark"] .items-table tbody tr:hover{background:#1b2a40!important}
+html[data-theme="dark"] .table-wrap td,
+html[data-theme="dark"] .items-table td{color:var(--ui-text)!important;border-color:#26364d!important}
+html[data-theme="dark"] .table-wrap th,
+html[data-theme="dark"] .items-table th{background:#172438!important;color:#a9bad0!important;border-color:#34465e!important}
+/* Conteúdo criado com estilos inline no próprio sistema; documentos/PDFs abrem fora do app */
+html[data-theme="dark"] #app [style*="background:#fff"],
+html[data-theme="dark"] #app [style*="background: #fff"],
+html[data-theme="dark"] #app [style*="background-color:#fff"],
+html[data-theme="dark"] #app [style*="background-color: #fff"],
+html[data-theme="dark"] #app [style*="background:white"],
+html[data-theme="dark"] #app [style*="background: white"],
+html[data-theme="dark"] #modal [style*="background:#fff"],
+html[data-theme="dark"] #modal [style*="background: #fff"],
+html[data-theme="dark"] #modal [style*="background-color:#fff"],
+html[data-theme="dark"] #modal [style*="background-color: #fff"]{
+ background-color:#111c2e!important;color:#e5edf8!important;border-color:#34465e!important;
+}
+html[data-theme="dark"] #app [style*="color:#111"],
+html[data-theme="dark"] #app [style*="color: #111"],
+html[data-theme="dark"] #app [style*="color:#172033"],
+html[data-theme="dark"] #app [style*="color: #172033"],
+html[data-theme="dark"] #modal [style*="color:#111"],
+html[data-theme="dark"] #modal [style*="color: #111"]{color:#e5edf8!important}
+html[data-theme="dark"] .modal-card .panel,
+html[data-theme="dark"] .modal-card .item-builder,
+html[data-theme="dark"] .modal-card .config-panel{background:#111c2e!important;color:#e5edf8!important;border-color:#34465e!important}
+html[data-theme="dark"] .modal-card .rich-editor-wrap{background:#0b1422!important}
+
+/* V080 complemento: o conteúdo autenticado fica dentro de .app */
+html[data-theme="dark"] .app [style*="background:#fff"],
+html[data-theme="dark"] .app [style*="background: #fff"],
+html[data-theme="dark"] .app [style*="background-color:#fff"],
+html[data-theme="dark"] .app [style*="background-color: #fff"],
+html[data-theme="dark"] .app [style*="background:white"],
+html[data-theme="dark"] .app [style*="background: white"],
+html[data-theme="dark"] .app [style*="background:#ffffff"],
+html[data-theme="dark"] .app [style*="background: #ffffff"]{
+ background-color:#111c2e!important;color:#e5edf8!important;border-color:#34465e!important;
+}
+html[data-theme="dark"] .app [style*="color:#111"],
+html[data-theme="dark"] .app [style*="color: #111"],
+html[data-theme="dark"] .app [style*="color:#172033"],
+html[data-theme="dark"] .app [style*="color: #172033"],
+html[data-theme="dark"] .app [style*="color:#111827"],
+html[data-theme="dark"] .app [style*="color: #111827"]{color:#e5edf8!important}

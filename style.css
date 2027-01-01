@@ -803,3 +803,95 @@ html[data-theme="dark"] #modal input[type="checkbox"]{
   accent-color:#60a5fa;
   color-scheme:dark;
 }
+
+/* V081.1 — correção final de selects e padronização das ações Salvar/Excluir */
+/* Selects nativos e customizados: nenhum campo de seleção deve permanecer branco no tema escuro. */
+html[data-theme="dark"] .app select,
+html[data-theme="dark"] #modal select,
+html[data-theme="dark"] .app select:not([multiple]),
+html[data-theme="dark"] #modal select:not([multiple]),
+html[data-theme="dark"] .app .searchable-select-trigger,
+html[data-theme="dark"] #modal .searchable-select-trigger {
+  background-color:#0b1422!important;
+  background-image:none;
+  color:#f8fafc!important;
+  border-color:#34465e!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] .app select option,
+html[data-theme="dark"] #modal select option {
+  background-color:#111c2e!important;
+  color:#f8fafc!important;
+}
+html[data-theme="dark"] .app select:disabled,
+html[data-theme="dark"] #modal select:disabled {
+  background-color:#172438!important;
+  color:#9aabc2!important;
+  opacity:1!important;
+}
+
+/* Ação de exclusão: cobre botões antigos sem classe .danger que chamam funções de excluir/remover/deletar. */
+.app button[onclick*="delete"],
+.app button[onclick*="Delete"],
+.app button[onclick*="excluir"],
+.app button[onclick*="Excluir"],
+.app button[onclick*="remove"],
+.app button[onclick*="Remove"],
+#modal button[onclick*="delete"],
+#modal button[onclick*="Delete"],
+#modal button[onclick*="excluir"],
+#modal button[onclick*="Excluir"],
+#modal button[onclick*="remove"],
+#modal button[onclick*="Remove"] {
+  background:#dc2626!important;
+  color:#fff!important;
+  border:1px solid #dc2626!important;
+}
+.app button[onclick*="delete"]:hover,
+.app button[onclick*="excluir"]:hover,
+.app button[onclick*="remove"]:hover,
+#modal button[onclick*="delete"]:hover,
+#modal button[onclick*="excluir"]:hover,
+#modal button[onclick*="remove"]:hover {
+  background:#b91c1c!important;
+  border-color:#b91c1c!important;
+}
+
+/* Ação de salvar/registrar/gravar: aplica verde mesmo quando o botão antigo usa .primary. */
+.app button[id*="save"],
+.app button[id*="salvar"],
+.app button[onclick*="save"],
+.app button[onclick*="Save"],
+.app button[onclick*="salvar"],
+.app button[onclick*="Salvar"],
+.app button[onclick*="registrar"],
+.app button[onclick*="Registrar"],
+.app button[onclick*="gravar"],
+.app button[onclick*="Gravar"],
+#modal button[id*="save"],
+#modal button[id*="salvar"],
+#modal button[onclick*="save"],
+#modal button[onclick*="Save"],
+#modal button[onclick*="salvar"],
+#modal button[onclick*="Salvar"],
+#modal button[onclick*="registrar"],
+#modal button[onclick*="Registrar"],
+#modal button[onclick*="gravar"],
+#modal button[onclick*="Gravar"] {
+  background:#059669!important;
+  color:#fff!important;
+  border:1px solid #059669!important;
+}
+.app button[id*="save"]:hover,
+.app button[onclick*="save"]:hover,
+.app button[onclick*="salvar"]:hover,
+.app button[onclick*="registrar"]:hover,
+.app button[onclick*="gravar"]:hover,
+#modal button[id*="save"]:hover,
+#modal button[onclick*="save"]:hover,
+#modal button[onclick*="salvar"]:hover,
+#modal button[onclick*="registrar"]:hover,
+#modal button[onclick*="gravar"]:hover {
+  background:#047857!important;
+  border-color:#047857!important;
+}

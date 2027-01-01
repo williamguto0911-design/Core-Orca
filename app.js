@@ -101,7 +101,7 @@ const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");s
 const today=()=>new Date().toISOString().slice(0,10);
 const statusLabel=s=>String(s||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 
-function applyCoreTheme(theme){const chosen=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=chosen;const btn=$("theme-toggle");if(btn){btn.textContent=chosen==="dark"?"☀️ Tema claro":"🌙 Tema escuro";btn.setAttribute("aria-pressed",String(chosen==="dark"));}try{localStorage.setItem("core-orca-theme",chosen)}catch(_){}}
+function applyCoreTheme(theme){const chosen=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=chosen;const modal=$("modal");if(modal)modal.dataset.theme=chosen;const btn=$("theme-toggle");if(btn){btn.textContent=chosen==="dark"?"☀️ Tema claro":"🌙 Tema escuro";btn.setAttribute("aria-pressed",String(chosen==="dark"));}try{localStorage.setItem("core-orca-theme",chosen)}catch(_){}}
 function initCoreTheme(){let saved="light";try{saved=localStorage.getItem("core-orca-theme")||"light"}catch(_){}applyCoreTheme(saved);const btn=$("theme-toggle");if(btn&&!btn.dataset.bound){btn.dataset.bound="1";btn.addEventListener("click",()=>applyCoreTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));}}
 async function init(){
   initCoreTheme();
@@ -1570,7 +1570,7 @@ async function printOS(id){
   <p style="width:98%"><b>Solicitação:</b> ${richDisplay(o.descricao_problema||"-")}</p>`,
  itens||[],`${fotosHTML}${assinatura}`,{showValues:false});
 }
-function openModal(title,body){$("modal-title").textContent=title;$("modal-body").innerHTML=body;$("modal").classList.remove("hidden");setTimeout(()=>enhanceObservationEditors($("modal-body")),0)}
+function openModal(title,body){const modal=$("modal");modal.dataset.theme=document.documentElement.dataset.theme||"light";$("modal-title").textContent=title;$("modal-body").innerHTML=body;modal.classList.remove("hidden");setTimeout(()=>enhanceObservationEditors($("modal-body")),0)}
 function sanitizeRichText(html){
  const t=document.createElement("template");t.innerHTML=String(html||"");
  // execCommand(foreColor) pode gerar <font color=...>. Convertemos antes de sanitizar

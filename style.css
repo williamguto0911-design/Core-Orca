@@ -656,3 +656,150 @@ html[data-theme="dark"] .app [style*="color:#172033"],
 html[data-theme="dark"] .app [style*="color: #172033"],
 html[data-theme="dark"] .app [style*="color:#111827"],
 html[data-theme="dark"] .app [style*="color: #111827"]{color:#e5edf8!important}
+
+
+/* V081 — normalização transversal do tema e dos controles em todos os módulos
+   Escopo restrito à interface autenticada e aos modais do sistema.
+   Não aplicar estas regras aos templates de impressão/PDF. */
+html[data-theme="dark"] .app,
+html[data-theme="dark"] #modal,
+html[data-theme="dark"] #modal-body{
+  color:var(--ui-text);
+}
+
+/* Controles nativos e componentes de formulário usados por todos os menus. */
+html[data-theme="dark"] .app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] .app select,
+html[data-theme="dark"] .app textarea,
+html[data-theme="dark"] #modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] #modal select,
+html[data-theme="dark"] #modal textarea,
+html[data-theme="dark"] .app [role="textbox"],
+html[data-theme="dark"] #modal [role="textbox"]{
+  background-color:#0b1422!important;
+  color:#f8fafc!important;
+  border-color:#34465e!important;
+  caret-color:#fff!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] .app input::placeholder,
+html[data-theme="dark"] .app textarea::placeholder,
+html[data-theme="dark"] #modal input::placeholder,
+html[data-theme="dark"] #modal textarea::placeholder{
+  color:#91a2b8!important;
+  opacity:1;
+}
+html[data-theme="dark"] .app select option,
+html[data-theme="dark"] #modal select option{
+  background:#111c2e!important;
+  color:#f8fafc!important;
+}
+
+/* Superfícies brancas definidas diretamente no HTML/JS em diferentes formatos. */
+html[data-theme="dark"] .app [style*="background:#fff"],
+html[data-theme="dark"] .app [style*="background: #fff"],
+html[data-theme="dark"] .app [style*="background-color:#fff"],
+html[data-theme="dark"] .app [style*="background-color: #fff"],
+html[data-theme="dark"] .app [style*="background:#ffffff"],
+html[data-theme="dark"] .app [style*="background: #ffffff"],
+html[data-theme="dark"] .app [style*="background-color:#ffffff"],
+html[data-theme="dark"] .app [style*="background-color: #ffffff"],
+html[data-theme="dark"] .app [style*="background:white"],
+html[data-theme="dark"] .app [style*="background: white"],
+html[data-theme="dark"] .app [style*="background-color:white"],
+html[data-theme="dark"] .app [style*="background-color: white"],
+html[data-theme="dark"] .app [style*="background:rgb(255"],
+html[data-theme="dark"] .app [style*="background: rgb(255"],
+html[data-theme="dark"] .app [style*="background-color:rgb(255"],
+html[data-theme="dark"] .app [style*="background-color: rgb(255"],
+html[data-theme="dark"] #modal [style*="background:#fff"],
+html[data-theme="dark"] #modal [style*="background: #fff"],
+html[data-theme="dark"] #modal [style*="background-color:#fff"],
+html[data-theme="dark"] #modal [style*="background-color: #fff"],
+html[data-theme="dark"] #modal [style*="background:#ffffff"],
+html[data-theme="dark"] #modal [style*="background: #ffffff"],
+html[data-theme="dark"] #modal [style*="background:white"],
+html[data-theme="dark"] #modal [style*="background: white"],
+html[data-theme="dark"] #modal [style*="background:rgb(255"],
+html[data-theme="dark"] #modal [style*="background: rgb(255"]{
+  background-color:#111c2e!important;
+  color:#e5edf8!important;
+  border-color:#34465e!important;
+}
+
+/* Textos escuros inline que continuavam ilegíveis sobre superfícies escuras. */
+html[data-theme="dark"] .app [style*="color:#000"],
+html[data-theme="dark"] .app [style*="color: #000"],
+html[data-theme="dark"] .app [style*="color:black"],
+html[data-theme="dark"] .app [style*="color: black"],
+html[data-theme="dark"] .app [style*="color:#111"],
+html[data-theme="dark"] .app [style*="color: #111"],
+html[data-theme="dark"] .app [style*="color:#172033"],
+html[data-theme="dark"] .app [style*="color: #172033"],
+html[data-theme="dark"] .app [style*="color:#111827"],
+html[data-theme="dark"] .app [style*="color: #111827"],
+html[data-theme="dark"] #modal [style*="color:#000"],
+html[data-theme="dark"] #modal [style*="color: #000"],
+html[data-theme="dark"] #modal [style*="color:black"],
+html[data-theme="dark"] #modal [style*="color: black"],
+html[data-theme="dark"] #modal [style*="color:#111"],
+html[data-theme="dark"] #modal [style*="color: #111"],
+html[data-theme="dark"] #modal [style*="color:#172033"],
+html[data-theme="dark"] #modal [style*="color: #172033"]{
+  color:#e5edf8!important;
+}
+
+/* Painéis e caixas internas comuns aos menus: fundos, bordas e textos coerentes. */
+html[data-theme="dark"] .app .panel,
+html[data-theme="dark"] .app .card,
+html[data-theme="dark"] .app .form-section,
+html[data-theme="dark"] .app .config-panel,
+html[data-theme="dark"] .app .empty-state,
+html[data-theme="dark"] .app .list-group,
+html[data-theme="dark"] .app .dropdown-menu,
+html[data-theme="dark"] .app .popover,
+html[data-theme="dark"] .app .tooltip-content,
+html[data-theme="dark"] #modal .panel,
+html[data-theme="dark"] #modal .card,
+html[data-theme="dark"] #modal .form-section,
+html[data-theme="dark"] #modal .config-panel{
+  border-color:var(--ui-border);
+}
+html[data-theme="dark"] .app .form-hint,
+html[data-theme="dark"] .app .help-text,
+html[data-theme="dark"] .app .field small,
+html[data-theme="dark"] #modal .form-hint,
+html[data-theme="dark"] #modal .help-text,
+html[data-theme="dark"] #modal .field small{
+  color:var(--ui-muted);
+}
+
+/* Todas as caixas de seleção do sistema padronizadas em 18 × 18 px. */
+.app input[type="checkbox"],
+#modal input[type="checkbox"]{
+  appearance:auto!important;
+  -webkit-appearance:checkbox!important;
+  box-sizing:border-box!important;
+  display:inline-block!important;
+  flex:0 0 18px!important;
+  width:18px!important;
+  min-width:18px!important;
+  max-width:18px!important;
+  height:18px!important;
+  min-height:18px!important;
+  max-height:18px!important;
+  margin:0 8px 0 0!important;
+  padding:0!important;
+  vertical-align:middle!important;
+  accent-color:#2563eb;
+  cursor:pointer;
+}
+.app label:has(> input[type="checkbox"]),
+#modal label:has(> input[type="checkbox"]){
+  align-items:center;
+}
+html[data-theme="dark"] .app input[type="checkbox"],
+html[data-theme="dark"] #modal input[type="checkbox"]{
+  accent-color:#60a5fa;
+  color-scheme:dark;
+}

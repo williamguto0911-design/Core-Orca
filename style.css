@@ -974,7 +974,7 @@ html[data-theme="dark"] .app textarea::placeholder { color:#9aabc2!important; op
 
 
 /* V082 — tema global real: o modal do Core-Orça é .modal, irmão de #app (não #modal). */
-html[data-theme="dark"] .modal,
+html[data-theme="dark"] .modal {color:var(--ui-text)!important}
 html[data-theme="dark"] .modal .modal-card,
 html[data-theme="dark"] .modal .modal-head,
 html[data-theme="dark"] .modal .modal-actions,

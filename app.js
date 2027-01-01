@@ -2763,3 +2763,56 @@ async function printListaMaterial(id){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
   else start();
 })();
+
+
+/* V085 — classificação semântica automática de ações, inclusive conteúdo dinâmico. */
+(function bindSemanticActionButtons(){
+  const RE_DELETE = /\b(excluir|deletar|remover|apagar|inativar|desativar|arquivar|estornar)\b/i;
+  const RE_SAVE = /\b(salvar|atualizar|gravar|registrar|confirmar|reativar|ativar)\b/i;
+
+  function classifyButton(button){
+    if (!(button instanceof HTMLButtonElement)) return;
+    if (button.id === 'theme-toggle' || button.closest('.sidebar nav')) return;
+
+    const label = [
+      button.textContent,
+      button.getAttribute('aria-label'),
+      button.getAttribute('title'),
+      button.dataset?.action,
+      button.id
+    ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+
+    if (RE_DELETE.test(label)) {
+      button.classList.remove('core-action-save');
+      button.classList.add('core-action-delete');
+    } else if (RE_SAVE.test(label)) {
+      button.classList.remove('core-action-delete');
+      button.classList.add('core-action-save');
+    }
+  }
+
+  function scanAll(root){
+    if (!root) return;
+    if (root instanceof HTMLButtonElement) classifyButton(root);
+    if (root.querySelectorAll) root.querySelectorAll('button').forEach(classifyButton);
+  }
+
+  function start(){
+    scanAll(document);
+    if (!document.documentElement || !window.MutationObserver) return;
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) scanAll(node);
+        }
+      }
+    });
+    observer.observe(document.documentElement, {childList:true, subtree:true});
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, {once:true});
+  } else {
+    start();
+  }
+})();
